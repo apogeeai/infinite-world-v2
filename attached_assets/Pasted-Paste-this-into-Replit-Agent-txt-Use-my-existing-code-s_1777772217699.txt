@@ -1,0 +1,397 @@
+Paste this into Replit Agent 👇
+
+```txt
+Use my existing code structure. Do NOT create a totally new app.
+
+Current structure appears to include:
+- Game.js
+- index.js
+- style.css
+- Camera.js
+- Controls.js
+- DayCycle.js
+- Player.js
+- State.js
+- Sun.js
+- Terrain.js / Terrains.js
+- Time.js
+- View/
+  - Camera.js
+  - Grass.js
+  - Player.js
+  - Renderer.js
+  - Sky.js
+  - Terrain.js
+  - TerrainGradient.js
+  - Water.js
+- Workers/
+  - SimplexNoise.js
+  - Terrain.js
+
+Goal:
+The breeze is now fixed. Build on it. Make this a relaxing whimsical break-from-work game with light missions, cozy HUD, soundboard, vertical floating, reactive grass, stars, shooting stars, and playful environmental interactions.
+
+IMPORTANT:
+Keep the current breeze look if it works.
+Do not re-add a bubble.
+Do not add white line trails.
+Use soft echo afterimages, leaves, pollen, grass reaction, and subtle shimmer only.
+
+Make these edits in the existing files:
+
+1. Player.js
+- Add vertical movement.
+- Space/E = float up.
+- Shift/Q = float down.
+- Add smooth acceleration/deceleration.
+- Add idle bobbing when not moving.
+- Expose player speed, position, velocity, and breezeRadius.
+- Add boost with Left Shift only if Shift is not used for down movement; otherwise use Ctrl for boost.
+
+Pseudo-code:
+
+class Player {
+  constructor() {
+    this.position = new Vector3()
+    this.velocity = new Vector3()
+    this.targetVelocity = new Vector3()
+    this.breezeRadius = 8
+    this.speed = 0
+    this.maxSpeed = 5
+    this.verticalSpeed = 3
+  }
+
+  update(delta, input, time) {
+    this.targetVelocity.set(input.x, 0, input.z)
+
+    if (input.up) this.targetVelocity.y += 1
+    if (input.down) this.targetVelocity.y -= 1
+
+    if (this.targetVelocity.length() > 0) {
+      this.targetVelocity.normalize()
+      this.targetVelocity.multiplyScalar(input.boost ? 8 : this.maxSpeed)
+    }
+
+    this.velocity.lerp(this.targetVelocity, 0.08)
+    this.position.addScaledVector(this.velocity, delta)
+
+    if (this.velocity.length() < 0.1) {
+      this.position.y += Math.sin(time * 2) * 0.003
+    }
+
+    this.speed = this.velocity.length()
+  }
+}
+
+2. Controls.js
+- Add input state:
+  up, down, boost, hudToggle, zenToggle, muteToggle.
+- Map:
+  W/A/S/D = horizontal movement
+  Space or E = up
+  Q = down
+  Ctrl = boost
+  H = hide HUD
+  Z = Zen mode
+  M = mute
+  Esc = pause
+
+3. View/Player.js
+- Keep current fixed breeze visual.
+- Add echo afterimages if not already present.
+- Echoes should be sprites or transparent planes.
+- Spawn only when speed > 0.3.
+- Fade out over 0.5–0.8 sec.
+- Grow slightly while fading.
+- Float slightly upward.
+- No white lines.
+
+Pseudo-code:
+
+function spawnEcho(player) {
+  if (player.speed < 0.3) return
+
+  const echo = getInactiveEcho()
+  const behind = player.velocity.clone().normalize().multiplyScalar(-1.0)
+
+  echo.position.copy(player.position).add(behind)
+  echo.position.y += 0.2
+  echo.scale.setScalar(1.6)
+  echo.material.opacity = 0.22
+  echo.life = 0
+  echo.active = true
+}
+
+function updateEchoes(delta) {
+  for (const echo of echoes) {
+    if (!echo.active) continue
+
+    echo.life += delta
+    const t = echo.life / echo.maxLife
+
+    echo.material.opacity = (1 - t) * 0.22
+    echo.scale.setScalar(1.6 + t * 1.1)
+    echo.position.y += delta * 0.2
+
+    if (t >= 1) echo.active = false
+  }
+}
+
+4. View/Grass.js
+- Add stronger grass reaction around breeze.
+- Grass bends away from the player based on velocity and distance.
+- Add wake memory so grass remains bent briefly after player passes.
+- Grass brightens slightly near breeze.
+- Grass waves naturally even without player movement.
+
+Pseudo-code:
+
+for each blade:
+  dist = blade.position.distanceTo(player.position)
+  baseWave = sin(time * 2 + blade.position.x * 0.4 + blade.position.z * 0.2) * 0.08
+
+  if dist < player.breezeRadius:
+    force = 1 - dist / player.breezeRadius
+    dir = blade.position - player.position
+    blade.windMemory = max(blade.windMemory, force)
+    blade.windDir.copy(dir.normalize())
+
+  blade.windMemory *= 0.94
+
+  blade.rotation.x = baseWave + blade.windDir.z * blade.windMemory * 0.9
+  blade.rotation.z = -blade.windDir.x * blade.windMemory * 0.9
+  blade.scale.y = 1 + blade.windMemory * 0.12
+
+5. View/Sky.js
+- Add brighter cheerful daytime palette.
+- Add stars that fade in at night.
+- Add shooting stars every random 20–45 seconds.
+- Add soft moon at night.
+- Keep it subtle and relaxing.
+
+Pseudo-code:
+
+const skyPalette = {
+  dayTop: "#56B8FF",
+  dayBottom: "#C9F7FF",
+  duskTop: "#9B72D9",
+  duskBottom: "#FFC98B",
+  nightTop: "#14214A",
+  nightBottom: "#3C4A7A"
+}
+
+function updateSky(dayAmount, nightAmount) {
+  sky.material.uniforms.topColor.value.lerpColors(nightTop, dayTop, dayAmount)
+  stars.material.opacity = nightAmount * 0.8
+}
+
+function maybeSpawnShootingStar(delta) {
+  timer -= delta
+  if (timer <= 0) {
+    spawnShootingStar()
+    timer = random(20, 45)
+  }
+}
+
+6. DayCycle.js
+- Add a slower relaxing day/night cycle.
+- Optionally allow pressing T to toggle time of day for testing.
+- Expose dayAmount, duskAmount, nightAmount to Sky.js and Sun.js.
+
+7. View/Water.js
+- If water exists, brighten it.
+- Make it look like a calm ocean/horizon.
+- Add gentle shimmer movement.
+
+8. Terrain.js / View/Terrain.js / TerrainGradient.js
+- Shift color palette away from the original darker meadow.
+- Use brighter toy-island colors:
+  grassLight "#92FF5E"
+  grassMid "#34D95A"
+  grassDark "#12843B"
+  hillNear "#50D978"
+  hillFar "#8CDCB5"
+- Add subtle hill breathing if easy:
+  y += sin(time * 0.4 + x * 0.06 + z * 0.04) * 0.05
+
+9. Game.js
+- Add systems:
+  score
+  currentMission
+  zenMode
+  hudHidden
+  paused
+  soundMode
+- Update loop should call:
+  controls.update()
+  player.update(delta, controls.input, time)
+  viewPlayer.update(player, delta, time)
+  grass.update(player, delta, time)
+  sky.update(dayCycle, delta, time)
+  missions.update(player, delta)
+  hud.update(state)
+
+10. State.js
+- Add state fields:
+
+state.score = 0
+state.zenMode = false
+state.hudHidden = false
+state.paused = false
+state.soundMode = "greenNoise"
+state.currentMissionIndex = 0
+
+state.missions = [
+  { id: "seed_puffs", title: "Blow away 10 seed puffs", progress: 0, target: 10, reward: 100 },
+  { id: "flowers", title: "Wake up 5 flowers", progress: 0, target: 5, reward: 150 },
+  { id: "sparkle", title: "Make the meadow sparkle", progress: 0, target: 100, reward: 200 }
+]
+
+11. Add MissionObjects.js if reasonable, otherwise add to Game.js
+- Create seed puffs.
+- Create flowers.
+- Create sparkle zones.
+- Keep models simple: sprites, cones, small planes, low-poly shapes.
+- Seed puffs move away from breeze.
+- Flowers bloom when breeze passes nearby.
+
+Pseudo-code:
+
+function updateSeedPuffs(player, delta) {
+  for (const puff of seedPuffs) {
+    const dist = puff.position.distanceTo(player.position)
+
+    if (dist < player.breezeRadius) {
+      const push = puff.position.clone().sub(player.position).normalize()
+      puff.velocity.addScaledVector(push, delta * player.speed * 4)
+    }
+
+    puff.position.addScaledVector(puff.velocity, delta)
+    puff.velocity.multiplyScalar(0.96)
+
+    if (!puff.completed && puff.velocity.length() > 1.2) {
+      puff.completed = true
+      addMissionProgress("seed_puffs", 1)
+      addScore(10)
+    }
+  }
+}
+
+function updateFlowers(player) {
+  for (const flower of flowers) {
+    if (!flower.bloomed && flower.position.distanceTo(player.position) < 4) {
+      flower.bloomed = true
+      flower.scale.set(1.4, 1.4, 1.4)
+      addMissionProgress("flowers", 1)
+      addScore(15)
+    }
+  }
+}
+
+12. Add HUD in index.html/style.css or create UI overlay in JS
+HUD should show:
+- Score
+- Mission title
+- Mission progress
+- Breeze strength
+- Sound mode
+- Controls reminder
+- “Press H to hide”
+
+Style:
+- glassmorphism
+- rounded corners
+- soft green/blue
+- small and unobtrusive
+
+13. Add Soundboard UI
+- Bottom-left or pause menu.
+- Buttons:
+  Green Noise
+  Wind
+  Leaves
+  Ocean
+  Crickets
+  Mute
+- Use HTMLAudioElement looped sounds.
+- If files do not exist, stub code with comments and graceful fallback.
+- Wind volume should increase with player speed.
+
+Pseudo-code:
+
+const sounds = {
+  greenNoise: new Audio("/sounds/green-noise.mp3"),
+  wind: new Audio("/sounds/wind.mp3"),
+  leaves: new Audio("/sounds/leaves.mp3"),
+  ocean: new Audio("/sounds/ocean.mp3"),
+  crickets: new Audio("/sounds/crickets.mp3")
+}
+
+function updateAudio(player) {
+  sounds.wind.volume = 0.15 + Math.min(player.speed / 10, 1) * 0.35
+}
+
+14. Add pause menu
+- Esc toggles pause.
+- Shows:
+  Resume
+  Zen Mode toggle
+  Hide HUD
+  Soundboard
+  Controls
+
+15. Add Zen mode
+- Z toggles.
+- In Zen mode:
+  hide mission pressure
+  keep score optional
+  show “Zen Mode: drift, breathe, explore”
+  disable mission completion popups
+
+16. Add completion feedback
+- Mission complete toast.
+- Soft chime if audio exists.
+- Advance to next mission.
+- If all done, show “The meadow feels lighter.”
+
+17. Add combo / flow score
+- If player moves smoothly for 5+ seconds without stopping, increase flow combo.
+- Reward graceful movement through grass.
+- Do not make it stressful.
+
+Pseudo-code:
+
+if player.speed > 1:
+  flowTimer += delta
+else:
+  flowTimer = max(0, flowTimer - delta * 2)
+
+if flowTimer > 5:
+  score += delta * 2
+
+18. Add sparkle meter
+- Moving through dense grass increases sparkle mission progress.
+- Add tiny sparkle particles near grass tips.
+
+19. Add environmental micro-interactions
+- Breeze near clouds nudges them.
+- Breeze near water creates small ripples.
+- Breeze near flowers emits pollen.
+- Breeze near seed puffs whooshes them away.
+
+20. Performance rules
+- Use instancing where current code already uses it.
+- Keep particles pooled.
+- Do not create new geometry/material every frame.
+- Echoes, leaves, stars, puffs should use object pools.
+
+Final vibe:
+A soft whimsical “work break” game where the player floats as a breeze through grass, wakes flowers, blows seed puffs, watches stars, listens to green noise, and can hide all UI.
+
+Do not break existing imports.
+Prefer editing existing files over adding many new files.
+Keep changes small but complete.
+```
+
+TL;DR 🌬️
+This version matches your actual structure: **Player.js, Controls.js, View/Grass.js, View/Sky.js, Game.js, State.js, style.css**.
