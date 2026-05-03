@@ -250,7 +250,7 @@ export default class Sky
     setStars()
     {
         this.stars = {}
-        this.stars.count = 3500
+        this.stars.count = 2800
         this.stars.distance = this.outerDistance
 
         this.stars.update = () =>
@@ -265,29 +265,33 @@ export default class Sky
             {
                 const iStride3 = i * 3
                 const iStride2 = i * 2
-                // Bias upper hemisphere a bit for richer overhead density
-                const phi = Math.acos(1 - Math.random() * 1.6)
+                // Even sphere distribution
+                const phi = Math.acos(1 - Math.random() * 1.7)
                 const theta = 2 * Math.PI * Math.random()
                 const sinPhi = Math.sin(phi)
                 positionArray[iStride3]     = this.stars.distance * sinPhi * Math.cos(theta)
                 positionArray[iStride3 + 1] = this.stars.distance * Math.cos(phi)
                 positionArray[iStride3 + 2] = this.stars.distance * sinPhi * Math.sin(theta)
 
-                // Mostly small + a few big bright ones
+                // Realistic magnitude distribution: most are tiny, very few are noticeably bigger
                 const r = Math.random()
-                sizeArray[i] = (r < 0.92) ? (0.25 + Math.random() * 0.6) : (1.4 + Math.random() * 1.8)
+                sizeArray[i] = (r < 0.97) ? (0.18 + Math.random() * 0.40) : (0.85 + Math.random() * 0.55)
 
-                // Mostly white-blue, occasional warm
-                const warm = Math.random() < 0.18
-                const hue = warm ? (0.05 + Math.random() * 0.05) : (0.55 + Math.random() * 0.10)
-                tmpColor.setHSL(hue, warm ? 0.7 : 0.35, 0.8 + Math.random() * 0.2)
+                // Realistic stellar colors: mostly cool white, occasional pale yellow,
+                // rare warm orange/red. All low saturation.
+                const cType = Math.random()
+                let hue, sat, light
+                if(cType < 0.85)      { hue = 0.58 + Math.random() * 0.06; sat = 0.04 + Math.random() * 0.10; light = 0.94 + Math.random() * 0.06 }
+                else if(cType < 0.96) { hue = 0.12 + Math.random() * 0.05; sat = 0.10 + Math.random() * 0.12; light = 0.88 + Math.random() * 0.08 }
+                else                  { hue = 0.02 + Math.random() * 0.05; sat = 0.25 + Math.random() * 0.20; light = 0.80 + Math.random() * 0.10 }
+                tmpColor.setHSL(hue, sat, light)
                 colorArray[iStride3]     = tmpColor.r
                 colorArray[iStride3 + 1] = tmpColor.g
                 colorArray[iStride3 + 2] = tmpColor.b
 
-                // Per-star twinkle phase + frequency
+                // Per-star twinkle phase + frequency (gentler)
                 twinkleArray[iStride2]     = Math.random() * Math.PI * 2
-                twinkleArray[iStride2 + 1] = 0.6 + Math.random() * 2.2
+                twinkleArray[iStride2 + 1] = 0.4 + Math.random() * 1.2
             }
 
             const geometry = new THREE.BufferGeometry()

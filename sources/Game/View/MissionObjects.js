@@ -84,6 +84,7 @@ export default class MissionObjects
 
         this._setSeedPuffs()
         this._setFlowers()
+        this._setSeeds()
         this._setSparkles()
 
         this._sparkleTimer = 0
@@ -131,74 +132,167 @@ export default class MissionObjects
 
     _setFlowers()
     {
-        // Detailed dandelions: stem + base leaves + closed bud, replaced with a
-        // fluffy seed-head puff when the breeze "wakes" them.
+        // Realistic dandelions: tall thin stem, jagged toothed leaves at base,
+        // closed yellow bud → fluffy white seed-head, that bursts when the breeze hits.
         this.flowers = []
         const count = 14
-        const stemGeo = new THREE.CylinderGeometry(0.025, 0.045, 0.95, 6)
+        const stemHeight = 1.4
+        const stemGeo = new THREE.CylinderGeometry(0.014, 0.026, stemHeight, 6)
         const stemMat = new THREE.MeshBasicMaterial({ color: STEM_COLOR })
-        const leafGeo = new THREE.PlaneGeometry(0.18, 0.45)
+        // Toothed leaf shape (lobed) using Shape
+        const leafShape = new THREE.Shape()
+        leafShape.moveTo(0, 0)
+        leafShape.lineTo(0.04, 0.08)
+        leafShape.lineTo(0.02, 0.14)
+        leafShape.lineTo(0.06, 0.22)
+        leafShape.lineTo(0.03, 0.32)
+        leafShape.lineTo(0.05, 0.45)
+        leafShape.lineTo(0.00, 0.58)
+        leafShape.lineTo(-0.05, 0.45)
+        leafShape.lineTo(-0.03, 0.32)
+        leafShape.lineTo(-0.06, 0.22)
+        leafShape.lineTo(-0.02, 0.14)
+        leafShape.lineTo(-0.04, 0.08)
+        leafShape.lineTo(0, 0)
+        const leafGeo = new THREE.ShapeGeometry(leafShape)
         const leafMat = new THREE.MeshBasicMaterial({ color: LEAF_COLOR, side: THREE.DoubleSide })
-        const budGeo  = new THREE.SphereGeometry(0.10, 10, 8)
+        const budGeo  = new THREE.SphereGeometry(0.085, 10, 8)
         const budMat  = new THREE.MeshBasicMaterial({ color: BUD_COLOR })
-        const calyxGeo = new THREE.ConeGeometry(0.10, 0.16, 8)
-        const calyxMat = new THREE.MeshBasicMaterial({ color: STEM_COLOR })
+        // Bud bracts (green cup hugging the bud)
+        const calyxGeo = new THREE.ConeGeometry(0.095, 0.20, 8, 1, true)
+        const calyxMat = new THREE.MeshBasicMaterial({ color: 0x3f6a2c, side: THREE.DoubleSide })
+        // Yellow ray-petals tuft for the open flower (hint of bloom before it puffs)
+        const petalGeo = new THREE.SphereGeometry(0.13, 12, 8)
+        const petalMat = new THREE.MeshBasicMaterial({ color: 0xf8c93a })
 
         for(let i = 0; i < count; i++)
         {
             const flower = new THREE.Group()
 
-            // Stem
+            // Stem (slight bend left in for realism via slight tilt at top)
             const stem = new THREE.Mesh(stemGeo, stemMat)
-            stem.position.y = 0.475
+            stem.position.y = stemHeight * 0.5
             flower.add(stem)
 
-            // 3 jagged base leaves (planes, slightly tilted)
-            for(let l = 0; l < 3; l++)
+            // 5 toothed base leaves splayed out flat
+            for(let l = 0; l < 5; l++)
             {
                 const leaf = new THREE.Mesh(leafGeo, leafMat)
-                const ang = (l / 3) * Math.PI * 2
-                leaf.position.set(Math.cos(ang) * 0.10, 0.10, Math.sin(ang) * 0.10)
-                leaf.rotation.set(-Math.PI / 3.2, ang, 0)
+                const ang = (l / 5) * Math.PI * 2 + Math.random() * 0.2
+                leaf.position.set(Math.cos(ang) * 0.04, 0.02, Math.sin(ang) * 0.04)
+                // Lay leaves nearly flat with a small uplift
+                leaf.rotation.set(-Math.PI / 2 + 0.25, ang + Math.PI * 0.5, 0)
+                leaf.scale.setScalar(0.9 + Math.random() * 0.3)
                 flower.add(leaf)
             }
 
-            // Calyx (green cup that holds the bud/puff)
+            // Calyx (green cup)
             const calyx = new THREE.Mesh(calyxGeo, calyxMat)
-            calyx.position.y = 0.96
+            calyx.position.y = stemHeight + 0.04
             calyx.rotation.x = Math.PI
             flower.add(calyx)
 
             // Closed yellow bud
             const bud = new THREE.Mesh(budGeo, budMat)
-            bud.position.y = 1.05
-            bud.scale.set(1, 0.7, 1)
+            bud.position.y = stemHeight + 0.10
+            bud.scale.set(1, 0.78, 1)
             flower.add(bud)
+
+            // Hidden bright yellow petal tuft (shown briefly during bloom transition)
+            const petals = new THREE.Mesh(petalGeo, petalMat)
+            petals.position.y = stemHeight + 0.13
+            petals.scale.set(1.0, 0.55, 1.0)
+            petals.visible = false
+            flower.add(petals)
 
             // Fluffy puff (lines + tip points), hidden until bloom
             const puff = new THREE.Group()
-            puff.position.y = 1.07
+            puff.position.y = stemHeight + 0.14
             puff.visible = false
             const puffSpokes = new THREE.LineSegments(this._puffLineGeo, this._puffLineMat)
             const puffTips   = new THREE.Points(this._puffTipGeo, this._puffTipMat)
             puff.add(puffSpokes)
             puff.add(puffTips)
-            // Center sphere at puff core
             const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff7c2 })
-            const core = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), coreMat)
+            const core = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), coreMat)
             puff.add(core)
             flower.add(puff)
 
-            flower.scale.setScalar(0.85)
+            flower.scale.setScalar(1.25)
             this.group.add(flower)
 
             this.flowers.push({
                 group: flower,
-                bud, puff,
+                bud, puff, petals,
                 bloomed: false,
+                dispersed: false,
                 spawned: false,
                 bloomT: 0
             })
+        }
+    }
+
+    _setSeeds()
+    {
+        // Pool of dandelion seed sprites (parachute fluff that drifts after a hit)
+        this.seeds = []
+        const count = 80
+        for(let i = 0; i < count; i++)
+        {
+            const mat = new THREE.SpriteMaterial({
+                map: this.sparkleTex,
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            })
+            const sprite = new THREE.Sprite(mat)
+            sprite.scale.setScalar(0.18)
+            sprite.visible = false
+            this.group.add(sprite)
+            this.seeds.push({
+                sprite, mat,
+                active: false,
+                life: 0,
+                maxLife: 1.6,
+                vx: 0, vy: 0, vz: 0
+            })
+        }
+    }
+
+    _disperseDandelion(flower)
+    {
+        const px = flower.group.position.x
+        const py = flower.group.position.y + (1.4 + 0.14) * (flower.group.scale.y || 1)
+        const pz = flower.group.position.z
+
+        // Inherit player's drift direction so seeds blow with the breeze
+        const pv = this.state.player.velocity
+        const driftX = (pv && pv[0]) || 0
+        const driftZ = (pv && pv[2]) || 0
+
+        let spawned = 0
+        for(const seed of this.seeds)
+        {
+            if(spawned >= 16) break
+            if(seed.active) continue
+            seed.active = true
+            seed.life = 0
+            seed.maxLife = 1.6 + Math.random() * 1.0
+            seed.sprite.position.set(
+                px + (Math.random() - 0.5) * 0.1,
+                py + (Math.random() - 0.5) * 0.1,
+                pz + (Math.random() - 0.5) * 0.1
+            )
+            seed.mat.opacity = 0.95
+            seed.sprite.visible = true
+            const a = Math.random() * Math.PI * 2
+            const r = 0.6 + Math.random() * 1.1
+            seed.vx = Math.cos(a) * r + driftX * 1.5
+            seed.vz = Math.sin(a) * r + driftZ * 1.5
+            seed.vy = 0.35 + Math.random() * 0.55
+            spawned++
         }
     }
 
@@ -252,9 +346,11 @@ export default class MissionObjects
             item.group.position.set(x, y, z)
             item.group.rotation.y = Math.random() * Math.PI * 2
             item.bloomed = false
+            item.dispersed = false
             item.bloomT = 0
-            item.group.scale.setScalar(0.85)
+            item.group.scale.setScalar(1.15 + Math.random() * 0.25)
             if(item.bud) item.bud.visible = true
+            if(item.petals) item.petals.visible = false
             if(item.puff) { item.puff.visible = false; item.puff.scale.setScalar(0.001) }
         }
         item.spawned = true
@@ -318,7 +414,7 @@ export default class MissionObjects
                 puff.spawned = false
         }
 
-        // ----- Flowers -----
+        // ----- Dandelions -----
         for(const flower of this.flowers)
         {
             this._ensureSpawn(flower, px, pz)
@@ -327,25 +423,42 @@ export default class MissionObjects
             const dz = flower.group.position.z - pz
             const dist = Math.hypot(dx, dz)
 
-            if(!flower.bloomed && dist < 4)
+            // First contact: bloom and immediately burst seeds
+            if(!flower.bloomed && dist < 3.2)
             {
                 flower.bloomed = true
+                flower.bloomT = 0
                 if(flower.bud) flower.bud.visible = false
-                if(flower.puff) flower.puff.visible = true
+                if(flower.petals) flower.petals.visible = true
+                if(flower.puff) { flower.puff.visible = true; flower.puff.scale.setScalar(0.05) }
+                this._disperseDandelion(flower)
                 this.state.addMissionProgress('flowers', 1)
                 this.state.addScore(15)
             }
 
-            if(flower.bloomed && flower.bloomT < 1)
+            // Bloom → puff pop → quick fade as seeds drift away
+            if(flower.bloomed)
             {
-                flower.bloomT = Math.min(1, flower.bloomT + delta * 2.0)
+                flower.bloomT += delta
+                const t = flower.bloomT
                 if(flower.puff)
                 {
-                    // Pop the puff open with an elastic-ish ease
-                    const t = flower.bloomT
-                    const ease = 1 - Math.pow(1 - t, 3)
-                    flower.puff.scale.setScalar(0.18 + ease * 0.32)
+                    // Quick pop in first ~0.25s, then shrink/fade over ~1.2s
+                    let s
+                    if(t < 0.25) s = 0.05 + (t / 0.25) * 0.55
+                    else         s = Math.max(0.001, 0.6 * (1 - (t - 0.25) / 1.2))
+                    flower.puff.scale.setScalar(s)
+                    if(s < 0.02) flower.puff.visible = false
                 }
+                if(flower.petals)
+                {
+                    // Petals show briefly then fade as the puff disperses
+                    const p = Math.max(0, 1 - t / 0.45)
+                    flower.petals.scale.set(1.0 * (0.6 + p * 0.4), 0.55 * (0.6 + p * 0.4), 1.0 * (0.6 + p * 0.4))
+                    if(p <= 0) flower.petals.visible = false
+                }
+                // After disperse fully done, recycle to new spot
+                if(t > 2.6) flower.spawned = false
             }
 
             // Gentle sway in breeze (whole stem)
@@ -355,11 +468,36 @@ export default class MissionObjects
                 flower.group.rotation.z *= 0.95
 
             // Bloomed puff slowly rotates so the spokes catch light
-            if(flower.bloomed && flower.puff)
+            if(flower.bloomed && flower.puff && flower.puff.visible)
                 flower.puff.rotation.y += delta * 0.3
 
             if(dist > this.recycleRadius)
                 flower.spawned = false
+        }
+
+        // ----- Drifting seeds (dandelion fluff in flight) -----
+        for(const seed of this.seeds)
+        {
+            if(!seed.active) continue
+            seed.life += delta
+            const t = seed.life / seed.maxLife
+            if(t >= 1)
+            {
+                seed.active = false
+                seed.sprite.visible = false
+                continue
+            }
+            // Gentle drag + tiny gravity
+            seed.vx *= 0.985
+            seed.vz *= 0.985
+            seed.vy = seed.vy * 0.985 - delta * 0.18
+            seed.sprite.position.x += seed.vx * delta
+            seed.sprite.position.y += seed.vy * delta
+            seed.sprite.position.z += seed.vz * delta
+            // Fade in fast, fade out slow
+            const fadeIn = Math.min(1, seed.life / 0.15)
+            const fadeOut = 1 - t
+            seed.mat.opacity = 0.95 * fadeIn * fadeOut
         }
 
         // ----- Sparkles (count toward sparkle mission) -----

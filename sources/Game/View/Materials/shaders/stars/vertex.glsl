@@ -23,9 +23,9 @@ void main()
     vec3 normalizedPosition = normalize(modelPosition.xyz);
     float sunSizeMultiplier = 1.0 - (dot(normalize(uSunPosition), normalizedPosition) * 0.5 + 0.5);
 
-    // Twinkle: gentle sinusoidal pulse per-star, never goes fully dark
+    // Twinkle: very gentle pulse — real stars only flicker subtly
     float t = sin(uTime * aTwinkle.y + aTwinkle.x);
-    float twinkle = 0.55 + 0.45 * (t * 0.5 + 0.5);
+    float twinkle = 0.80 + 0.20 * (t * 0.5 + 0.5);
     vTwinkle = twinkle;
 
     gl_PointSize = aSize * uSize * sunSizeMultiplier * uHeightFragments * twinkle;

@@ -9,8 +9,8 @@ export default function StarsMaterial()
         uniforms:
         {
             uSunPosition: { value: new THREE.Vector3() },
-            uSize: { value: 0.012 },
-            uBrightness: { value: 0.6 },
+            uSize: { value: 0.0065 },
+            uBrightness: { value: 0.35 },
             uHeightFragments: { value: null },
             uTime: { value: 0 }
         },

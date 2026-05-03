@@ -120,21 +120,20 @@ void main()
     vec3 worldNormal = normalize(mat3(modelMatrix[0].xyz, modelMatrix[1].xyz, modelMatrix[2].xyz) * normal);
     vec3 viewNormal = normalize(normalMatrix * normal);
 
-    // Grass color (Wii-resort palette: lime tips, saturated mid, deep dark base)
-    vec3 uGrassLightColor   = vec3(0.486, 1.000, 0.227); // #7CFF3A
-    vec3 uGrassDefaultColor = vec3(0.157, 0.831, 0.278); // #28D447
-    vec3 uGrassShadedColor  = vec3(0.082, 0.569, 0.227); // #15913A
+    // Realistic meadow palette — natural greens with warm sage tips
+    vec3 uGrassLightColor   = vec3(0.560, 0.700, 0.380); // #8fb361 sage tip
+    vec3 uGrassDefaultColor = vec3(0.345, 0.520, 0.235); // #58853c mid grass
+    vec3 uGrassShadedColor  = vec3(0.175, 0.290, 0.125); // #2c4a20 dark base
     vec3 lowColor = mix(uGrassShadedColor, uGrassDefaultColor, 1.0 - scale);
-    // Tips lean toward bright lime
-    vec3 tipColor = mix(uGrassDefaultColor, uGrassLightColor, 0.6);
+    vec3 tipColor = mix(uGrassDefaultColor, uGrassLightColor, 0.55);
     vec3 color = mix(lowColor, tipColor, tipness);
 
-    // Brighten grass near the breeze (lime pop) — extra glow on tips
-    vec3 popColor = vec3(0.74, 1.00, 0.42);
-    color = mix(color, popColor, breezeFalloff * (0.55 + tipness * 0.35));
-    // Soft halo ring just inside the breeze radius
-    float halo = smoothstep(0.55, 1.0, breezeFalloff);
-    color += vec3(0.20, 0.35, 0.10) * halo * tipness;
+    // Subtle brighten near the breeze (no neon)
+    vec3 popColor = vec3(0.62, 0.74, 0.42);
+    color = mix(color, popColor, breezeFalloff * (0.20 + tipness * 0.20));
+    // Faint halo at the breeze edge
+    float halo = smoothstep(0.65, 1.0, breezeFalloff);
+    color += vec3(0.05, 0.08, 0.03) * halo * tipness;
 
     // Sun shade
     float sunShade = getSunShade(normal);
