@@ -38,3 +38,7 @@ author = "agent"
 task = "shell.exec"
 args = "npm run dev"
 waitForPort = 5173
+
+[postMerge]
+path = "scripts/post-merge.sh"
+timeoutMs = 120000
