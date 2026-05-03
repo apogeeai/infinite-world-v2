@@ -1,6 +1,7 @@
 import Debug from '@/Debug/Debug.js'
 import State from '@/State/State.js'
 import View from '@/View/View.js'
+import UI from '@/UI.js'
 
 export default class Game
 {
@@ -22,7 +23,8 @@ export default class Game
         this.debug = new Debug()
         this.state = new State()
         this.view = new View()
-        
+        this.ui = new UI()
+
         window.addEventListener('resize', () =>
         {
             this.resize()
@@ -35,6 +37,7 @@ export default class Game
     {
         this.state.update()
         this.view.update()
+        this.ui.update()
 
         window.requestAnimationFrame(() =>
         {
@@ -50,6 +53,6 @@ export default class Game
 
     destroy()
     {
-        
+
     }
 }

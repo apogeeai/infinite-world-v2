@@ -28,10 +28,7 @@
     user-select: none;
 }
 
-.ui a
-{
-    pointer-events: auto;
-}
+.ui a { pointer-events: auto; color: inherit; }
 
 .ui .mobile-warning
 {
@@ -47,70 +44,272 @@
 
 @media (orientation: portrait)
 {
-    .ui .mobile-warning
-    {
-        display: flex;
-    }
+    .ui .mobile-warning { display: flex; }
 }
 
-.ui .controls
+/* ---------- Cozy HUD ---------- */
+
+.hud
 {
-    display: flex;
-    justify-content: space-between;
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+    color: #f4ffff;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    font-size: 13px;
+    transition: opacity 0.4s ease;
+}
+
+.hud.is-hidden { opacity: 0; pointer-events: none; }
+
+.hud-card
+{
+    background: rgba(20, 36, 50, 0.32);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    border-radius: 14px;
+    padding: 10px 14px;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.18);
+    pointer-events: auto;
+}
+
+.hud-label
+{
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    opacity: 0.75;
+    margin-bottom: 4px;
+}
+
+.hud-top-left
+{
     position: absolute;
-    bottom: 0;
-    left: 0;
+    top: 16px;
+    left: 16px;
+}
+
+.hud-score
+{
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: #DFFFFA;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.hud-top-right
+{
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 240px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+.hud-mission { width: 100%; }
+.hud-mission-title { font-weight: 500; margin-bottom: 6px; }
+.hud-progress
+{
     width: 100%;
-    padding: 8px;
+    height: 6px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+    margin-bottom: 6px;
 }
-
-.ui a
+.hud-progress-fill
 {
-    color: inherit;
+    height: 100%;
+    background: linear-gradient(90deg, #7CFF3A, #28D447);
+    box-shadow: 0 0 12px rgba(124, 255, 58, 0.5);
+    width: 0%;
+    transition: width 0.25s ease;
 }
+.hud-mission-progress { font-size: 11px; opacity: 0.8; }
 
-.ui .group
+.hud-zen
 {
-    display: flex;
+    display: none;
+    background: rgba(20, 36, 50, 0.32);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    border-radius: 14px;
+    padding: 8px 12px;
+    font-style: italic;
+    opacity: 0.85;
 }
 
-.ui .element
-{
-    display: flex;
-    align-items: center;
-    margin-right: 10px;
-}
+.hud.is-zen .hud-mission { display: none; }
 
-.ui .keys
-{
-    --key-size: 15px;
-    --key-margin: 2px;
-
-    font-size: 0;
-    margin-right: 2px;
-    white-space: nowrap;
-}
-
-.ui .keys.is-arrows
-{
-    position: relative;
-}
-
-.ui .keys.is-arrows .key:last-child
+.hud-bottom-center
 {
     position: absolute;
-    bottom: calc(100% + var(--key-margin));
-    left: calc(var(--key-size) + var(--key-margin));
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    width: 260px;
 }
 
-.ui .key
+.hud-breeze-bar
 {
-    display: inline-flex;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+}
+.hud-breeze-fill
+{
+    height: 100%;
+    background: linear-gradient(90deg, #8EF7FF, #1EA7FF);
+    box-shadow: 0 0 12px rgba(142, 247, 255, 0.55);
+    width: 0%;
+    transition: width 0.18s ease;
+}
+
+.hud-bottom-left
+{
+    position: absolute;
+    bottom: 16px;
+    left: 16px;
+    max-width: 320px;
+}
+
+.hud-soundboard .hud-sound-mode
+{
+    text-transform: lowercase;
+    letter-spacing: 0;
+    font-weight: 500;
+    color: #DFFFFA;
+    margin-left: 6px;
+}
+
+.hud-sound-buttons
+{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+}
+.hud-sound-buttons button
+{
+    background: rgba(255, 255, 255, 0.08);
+    color: inherit;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 9px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-family: inherit;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: background 0.15s, border 0.15s, transform 0.1s;
+}
+.hud-sound-buttons button:hover { background: rgba(255, 255, 255, 0.16); }
+.hud-sound-buttons button:active { transform: scale(0.97); }
+.hud-sound-buttons button.is-active
+{
+    background: rgba(124, 255, 58, 0.25);
+    border-color: rgba(124, 255, 58, 0.55);
+    color: #fbffe6;
+}
+
+.hud-hint
+{
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+    font-size: 11px;
+    opacity: 0.6;
+    background: rgba(20, 36, 50, 0.28);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    padding: 6px 10px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+.hud-toast
+{
+    position: absolute;
+    top: 28%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(20, 36, 50, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    backdrop-filter: blur(16px) saturate(150%);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    border-radius: 18px;
+    padding: 14px 22px;
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: #f4ffff;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.3);
+    display: none;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+    pointer-events: none;
+}
+
+.hud-pause
+{
+    position: absolute;
+    inset: 0;
+    background: rgba(10, 20, 30, 0.45);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: none;
     align-items: center;
     justify-content: center;
-    width: var(--key-size);
-    height: var(--key-size);
-    margin-right: var(--key-margin);
-    border: 1px solid #ffffff;
-    font-size: 9px;
+    pointer-events: auto;
+}
+
+.hud-pause-panel
+{
+    background: rgba(20, 36, 50, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 18px;
+    padding: 22px 24px;
+    width: 320px;
+    text-align: center;
+    box-shadow: 0 8px 36px rgba(0, 0, 0, 0.35);
+}
+
+.hud-pause-title
+{
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    letter-spacing: 0.04em;
+}
+
+.hud-pause-panel button
+{
+    display: block;
+    width: 100%;
+    margin: 6px 0;
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.08);
+    color: inherit;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: background 0.15s;
+}
+.hud-pause-panel button:hover { background: rgba(255, 255, 255, 0.16); }
+
+.hud-pause-controls
+{
+    margin-top: 14px;
+    font-size: 11px;
+    opacity: 0.75;
+    line-height: 1.6;
 }

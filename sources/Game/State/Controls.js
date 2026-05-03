@@ -29,53 +29,25 @@ export default class Controls
     setKeys()
     {
         this.keys = {}
-        
+
         // Map
         this.keys.map = [
-            {
-                codes: [ 'ArrowUp', 'KeyW' ],
-                name: 'forward'
-            },
-            {
-                codes: [ 'ArrowRight', 'KeyD' ],
-                name: 'strafeRight'
-            },
-            {
-                codes: [ 'ArrowDown', 'KeyS' ],
-                name: 'backward'
-            },
-            {
-                codes: [ 'ArrowLeft', 'KeyA' ],
-                name: 'strafeLeft'
-            },
-            {
-                codes: [ 'ShiftLeft', 'ShiftRight' ],
-                name: 'boost'
-            },
-            {
-                codes: [ 'KeyP' ],
-                name: 'pointerLock'
-            },
-            {
-                codes: [ 'KeyV' ],
-                name: 'cameraMode'
-            },
-            {
-                codes: [ 'KeyB' ],
-                name: 'debug'
-            },
-            {
-                codes: [ 'KeyF' ],
-                name: 'fullscreen'
-            },
-            {
-                codes: [ 'Space' ],
-                name: 'jump'
-            },
-            {
-                codes: [ 'ControlLeft', 'KeyC' ],
-                name: 'crouch'
-            },
+            { codes: [ 'ArrowUp', 'KeyW' ],                                       name: 'forward' },
+            { codes: [ 'ArrowRight', 'KeyD' ],                                    name: 'strafeRight' },
+            { codes: [ 'ArrowDown', 'KeyS' ],                                     name: 'backward' },
+            { codes: [ 'ArrowLeft', 'KeyA' ],                                     name: 'strafeLeft' },
+            { codes: [ 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight' ], name: 'boost' },
+            { codes: [ 'KeyP' ],                                                  name: 'pointerLock' },
+            { codes: [ 'KeyV' ],                                                  name: 'cameraMode' },
+            { codes: [ 'KeyB' ],                                                  name: 'debug' },
+            { codes: [ 'KeyF' ],                                                  name: 'fullscreen' },
+            { codes: [ 'Space', 'KeyE' ],                                         name: 'jump' },        // breeze: up
+            { codes: [ 'KeyQ' ],                                                  name: 'crouch' },      // breeze: down
+            { codes: [ 'KeyH' ],                                                  name: 'hudToggle' },
+            { codes: [ 'KeyZ' ],                                                  name: 'zenToggle' },
+            { codes: [ 'KeyM' ],                                                  name: 'muteToggle' },
+            { codes: [ 'Escape' ],                                                name: 'pause' },
+            { codes: [ 'KeyT' ],                                                  name: 'timeOfDay' },
         ]
 
         // Down keys
@@ -96,7 +68,7 @@ export default class Controls
         window.addEventListener('keydown', (event) =>
         {
             const mapItem = this.keys.findPerCode(event.code)
-            
+
             if(mapItem)
             {
                 this.events.emit('keyDown', mapItem.name)
@@ -108,7 +80,7 @@ export default class Controls
         window.addEventListener('keyup', (event) =>
         {
             const mapItem = this.keys.findPerCode(event.code)
-            
+
             if(mapItem)
             {
                 this.events.emit('keyUp', mapItem.name)

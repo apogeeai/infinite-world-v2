@@ -1,0 +1,236 @@
+import State from '@/State/State.js'
+
+const SOUND_LABELS = {
+    greenNoise: 'Green Noise',
+    wind:       'Wind',
+    leaves:     'Leaves',
+    ocean:      'Ocean',
+    crickets:   'Crickets',
+}
+
+export default class UI
+{
+    constructor()
+    {
+        this.state = State.getInstance()
+        this._buildDom()
+        this._setupAudio()
+        this._wireEvents()
+    }
+
+    _buildDom()
+    {
+        const root = document.createElement('div')
+        root.className = 'hud'
+        root.innerHTML = `
+            <div class="hud-top-left">
+                <div class="hud-card">
+                    <div class="hud-label">Score</div>
+                    <div class="hud-score" data-score>0</div>
+                </div>
+            </div>
+            <div class="hud-top-right">
+                <div class="hud-card hud-mission" data-mission-card>
+                    <div class="hud-label">Mission</div>
+                    <div class="hud-mission-title" data-mission-title>—</div>
+                    <div class="hud-progress"><div class="hud-progress-fill" data-mission-fill></div></div>
+                    <div class="hud-mission-progress" data-mission-progress>0 / 0</div>
+                </div>
+                <div class="hud-zen" data-zen-line>Zen Mode: drift, breathe, explore</div>
+            </div>
+            <div class="hud-bottom-center">
+                <div class="hud-card hud-breeze">
+                    <div class="hud-label">Breeze</div>
+                    <div class="hud-breeze-bar"><div class="hud-breeze-fill" data-breeze-fill></div></div>
+                </div>
+            </div>
+            <div class="hud-bottom-left">
+                <div class="hud-card hud-soundboard">
+                    <div class="hud-label">Sounds <span class="hud-sound-mode" data-sound-mode>green noise</span></div>
+                    <div class="hud-sound-buttons">
+                        <button data-sound="greenNoise">Green Noise</button>
+                        <button data-sound="wind">Wind</button>
+                        <button data-sound="leaves">Leaves</button>
+                        <button data-sound="ocean">Ocean</button>
+                        <button data-sound="crickets">Crickets</button>
+                        <button data-sound="mute">Mute</button>
+                    </div>
+                </div>
+            </div>
+            <div class="hud-hint">Press H to hide • Z zen • M mute • Esc pause</div>
+            <div class="hud-toast" data-toast></div>
+            <div class="hud-pause" data-pause-overlay>
+                <div class="hud-pause-panel">
+                    <div class="hud-pause-title">Paused</div>
+                    <button data-pause-resume>Resume</button>
+                    <button data-pause-zen>Toggle Zen Mode</button>
+                    <button data-pause-hud>Toggle HUD</button>
+                    <div class="hud-pause-controls">
+                        <strong>Controls</strong><br>
+                        WASD move • Space/E up • Q down • Ctrl boost<br>
+                        H hide HUD • Z zen • M mute • Esc pause • T cycle time
+                    </div>
+                </div>
+            </div>
+        `
+
+        document.body.appendChild(root)
+
+        this.dom = {
+            root,
+            score:           root.querySelector('[data-score]'),
+            missionCard:     root.querySelector('[data-mission-card]'),
+            missionTitle:    root.querySelector('[data-mission-title]'),
+            missionFill:     root.querySelector('[data-mission-fill]'),
+            missionProgress: root.querySelector('[data-mission-progress]'),
+            breezeFill:      root.querySelector('[data-breeze-fill]'),
+            soundMode:       root.querySelector('[data-sound-mode]'),
+            zenLine:         root.querySelector('[data-zen-line]'),
+            toast:           root.querySelector('[data-toast]'),
+            pauseOverlay:    root.querySelector('[data-pause-overlay]'),
+        }
+
+        // Sound buttons
+        root.querySelectorAll('[data-sound]').forEach(btn =>
+        {
+            btn.addEventListener('click', () =>
+            {
+                const mode = btn.getAttribute('data-sound')
+                this.state.setSoundMode(mode)
+            })
+        })
+
+        root.querySelector('[data-pause-resume]').addEventListener('click', () => { this.state.paused = false })
+        root.querySelector('[data-pause-zen]').addEventListener('click',    () => { this.state.zenMode = !this.state.zenMode })
+        root.querySelector('[data-pause-hud]').addEventListener('click',    () => { this.state.hudHidden = !this.state.hudHidden })
+    }
+
+    _setupAudio()
+    {
+        // Lazy-create audio elements; gracefully no-op if files missing
+        this.audio = {}
+        const tracks = ['greenNoise', 'wind', 'leaves', 'ocean', 'crickets']
+        for(const name of tracks)
+        {
+            try
+            {
+                const a = new Audio(`/sounds/${name}.mp3`)
+                a.loop = true
+                a.volume = 0
+                a.preload = 'auto'
+                a.addEventListener('error', () => { /* graceful: ignore */ })
+                this.audio[name] = a
+            }
+            catch(e) { /* graceful */ }
+        }
+        this._audioStarted = false
+        // Browsers require user gesture before audio plays
+        const startAudio = () =>
+        {
+            if(this._audioStarted) return
+            this._audioStarted = true
+            for(const name in this.audio)
+            {
+                const a = this.audio[name]
+                a.play().catch(() => { /* missing file or blocked — fine */ })
+            }
+        }
+        window.addEventListener('keydown', startAudio, { once: true })
+        window.addEventListener('pointerdown', startAudio, { once: true })
+    }
+
+    _wireEvents()
+    {
+        // Nothing extra — state already toggles flags from controls events
+    }
+
+    _updateAudio()
+    {
+        const speed = Math.hypot(this.state.player.velocity[0], this.state.player.velocity[2])
+        const muted = this.state.muted || this.state.paused
+        const mode = this.state.soundMode
+        for(const name in this.audio)
+        {
+            const a = this.audio[name]
+            if(!a) continue
+            let target = 0
+            if(!muted)
+            {
+                if(name === mode) target = 0.45
+                if(name === 'wind') target = Math.max(target, 0.1 + Math.min(speed / 8, 1) * 0.4)
+            }
+            // smooth
+            a.volume = a.volume + (target - a.volume) * 0.15
+        }
+    }
+
+    update()
+    {
+        const s = this.state
+        const player = s.player
+
+        // Score
+        this.dom.score.textContent = Math.floor(s.score).toString()
+
+        // Mission
+        const mission = s.currentMission()
+        if(mission)
+        {
+            this.dom.missionTitle.textContent = mission.title
+            const pct = Math.min(1, mission.progress / mission.target)
+            this.dom.missionFill.style.width = (pct * 100).toFixed(1) + '%'
+            this.dom.missionProgress.textContent = `${Math.floor(mission.progress)} / ${mission.target}`
+        }
+        else
+        {
+            this.dom.missionTitle.textContent = 'All missions complete'
+            this.dom.missionFill.style.width = '100%'
+            this.dom.missionProgress.textContent = '✓'
+        }
+
+        // Breeze strength bar
+        const horizSpeed = Math.hypot(player.velocity[0], player.velocity[2])
+        this.dom.breezeFill.style.width = Math.min(100, (horizSpeed / 30) * 100).toFixed(1) + '%'
+
+        // Sound mode label
+        const muted = s.muted
+        this.dom.soundMode.textContent = muted ? 'muted' : (SOUND_LABELS[s.soundMode] || s.soundMode)
+
+        // HUD visibility
+        const hideAll = s.hudHidden
+        this.dom.root.classList.toggle('is-hidden', hideAll)
+        this.dom.root.classList.toggle('is-zen', s.zenMode)
+
+        // Mission card hidden in zen mode (the small zen line shows instead)
+        this.dom.missionCard.style.visibility = (s.zenMode || hideAll) ? 'hidden' : 'visible'
+        this.dom.zenLine.style.display = s.zenMode ? 'block' : 'none'
+
+        // Active sound button styling
+        this.dom.root.querySelectorAll('[data-sound]').forEach(btn =>
+        {
+            const mode = btn.getAttribute('data-sound')
+            const active = (mode === 'mute' && s.muted) || (mode === s.soundMode && !s.muted)
+            btn.classList.toggle('is-active', active)
+        })
+
+        // Toast
+        if(s.lastToast && !s.zenMode)
+        {
+            const t = s.lastToast.age / s.lastToast.life
+            const opacity = Math.sin(Math.min(1, t * 2.5) * Math.PI * 0.5) * (1 - Math.max(0, t - 0.7) / 0.3)
+            this.dom.toast.textContent = s.lastToast.text
+            this.dom.toast.style.opacity = Math.max(0, opacity).toFixed(2)
+            this.dom.toast.style.display = 'block'
+        }
+        else
+        {
+            this.dom.toast.style.display = 'none'
+        }
+
+        // Pause overlay
+        this.dom.pauseOverlay.style.display = s.paused ? 'flex' : 'none'
+
+        // Audio
+        this._updateAudio()
+    }
+}

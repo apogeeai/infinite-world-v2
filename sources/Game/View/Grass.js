@@ -98,6 +98,9 @@ export default class Grass
         const engineChunks = this.state.chunks
         const engineTerrains = this.state.terrains
 
+        // Smoothed/decaying "wake" velocity for grass memory after the breeze passes
+        this._wake = new THREE.Vector3()
+
         // this.material = new THREE.MeshBasicMaterial({ wireframe: true, color: 'green' })
         this.material = new GrassMaterial()
         this.material.uniforms.uTime.value = 0
@@ -145,11 +148,17 @@ export default class Grass
         this.mesh.position.set(playerPosition[0], 0, playerPosition[2])
         // this.mesh.position.set(playerPosition[0], playerPosition[1], playerPosition[2])
         this.material.uniforms.uPlayerPosition.value.set(playerPosition[0], playerPosition[1], playerPosition[2])
-        this.material.uniforms.uPlayerVelocity.value.set(
-            playerState.position.delta[0],
-            playerState.position.delta[1],
-            playerState.position.delta[2]
-        )
+
+        // Wake memory — decay slowly so grass stays bent ~1s after the breeze passes
+        const dt = Math.min(this.time.delta, 0.1)
+        const decay = Math.exp(-dt / 0.6) // ~0.6s half-decay
+        this._wake.multiplyScalar(decay)
+        // Take the larger of decayed wake vs incoming delta in each axis
+        const dx = playerState.position.delta[0]
+        const dz = playerState.position.delta[2]
+        if(Math.abs(dx) > Math.abs(this._wake.x)) this._wake.x = dx
+        if(Math.abs(dz) > Math.abs(this._wake.z)) this._wake.z = dz
+        this.material.uniforms.uPlayerVelocity.value.set(this._wake.x, 0, this._wake.z)
     
         // Get terrain data
         const aChunkState = engineChunks.getDeepestChunkForPosition(playerPosition[0], playerPosition[2])
