@@ -17,13 +17,13 @@ export default class Grass
         this.scene = this.view.scene
         this.noises = this.view.noises
 
-        this.details = 200
+        this.details = 300
         this.size = this.state.chunks.minSize
         this.count = this.details * this.details
         this.fragmentSize = this.size / this.details
-        this.bladeWidthRatio = 0.45
-        this.bladeHeightRatio = 5
-        this.bladeHeightRandomness = 0.6
+        this.bladeWidthRatio = 0.18
+        this.bladeHeightRatio = 3.2
+        this.bladeHeightRandomness = 0.7
         this.positionRandomness = 0.5
         this.noiseTexture = this.noises.create(128, 128)
 
