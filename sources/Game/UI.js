@@ -90,7 +90,7 @@ export default class UI
                 <div class="hud-pause-controls">
                     <strong>Controls</strong><br>
                     WASD move • Space/E up • Q down • Ctrl boost<br>
-                    H hide HUD • Z zen • M mute • Esc pause • T cycle time
+                    H hide HUD • Z zen • M mute • Esc pause
                 </div>
             </div>
         `
