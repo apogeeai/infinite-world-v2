@@ -11,7 +11,8 @@ export default function PlayerMaterial()
             uColor: { value: new THREE.Color('#ffffff') },
             uTime: { value: 0 },
             uVelocity: { value: new THREE.Vector3() },
-            uSunPosition: { value: new THREE.Vector3() }
+            uSunPosition: { value: new THREE.Vector3() },
+            uAlpha: { value: 1.0 }
         },
         vertexShader: vertexShader,
         fragmentShader: fragmentShader,

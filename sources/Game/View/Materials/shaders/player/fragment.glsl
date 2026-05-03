@@ -1,6 +1,7 @@
 uniform vec3 uSunPosition;
 uniform vec3 uColor;
 uniform float uTime;
+uniform float uAlpha;
 
 varying vec3 vGameNormal;
 varying vec3 vViewDir;
@@ -18,7 +19,7 @@ void main()
 
     vec3 color = uColor + swirl * vec3(0.1, 0.15, 0.2);
 
-    float alpha = fresnel * 0.85 + swirl * 0.15;
+    float alpha = (fresnel * 0.85 + swirl * 0.15) * uAlpha;
     alpha = clamp(alpha, 0.0, 1.0);
 
     gl_FragColor = vec4(color, alpha);
