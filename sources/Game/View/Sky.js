@@ -108,6 +108,9 @@ export default class Sky
         // Reusable color for per-frame lerps
         this._tmpColorLow = new THREE.Color()
         this._tmpColorHigh = new THREE.Color()
+        // Reusable vectors for shooting-star lerp endpoints
+        this._tmpHead = new THREE.Vector3()
+        this._tmpTail = new THREE.Vector3()
     }
 
     setSun()
@@ -332,8 +335,8 @@ export default class Sky
             }
             else
             {
-                const head = this.shootingStar.from.clone().lerp(this.shootingStar.to, t)
-                const tail = this.shootingStar.from.clone().lerp(this.shootingStar.to, Math.max(0, t - 0.18))
+                const head = this._tmpHead.copy(this.shootingStar.from).lerp(this.shootingStar.to, t)
+                const tail = this._tmpTail.copy(this.shootingStar.from).lerp(this.shootingStar.to, Math.max(0, t - 0.18))
                 const positions = this.shootingStar.geometry.attributes.position.array
                 positions[0] = tail.x; positions[1] = tail.y; positions[2] = tail.z
                 positions[3] = head.x; positions[4] = head.y; positions[5] = head.z

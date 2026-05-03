@@ -166,8 +166,7 @@ export default class MissionObjects
             item.bloomed = false
             item.bloomT = 0
             item.group.scale.setScalar(0.6)
-            const c = new THREE.Color(FLOWER_COLORS[Math.floor(Math.random() * FLOWER_COLORS.length)])
-            item.head.material.color.copy(c)
+            item.head.material.color.set(FLOWER_COLORS[Math.floor(Math.random() * FLOWER_COLORS.length)])
         }
         item.spawned = true
     }
