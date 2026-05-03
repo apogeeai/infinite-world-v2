@@ -184,7 +184,7 @@ export default class UI
                 a.loop = true
                 a.volume = 0
                 a.preload = 'auto'
-                a.addEventListener('error', () => { /* graceful: ignore */ })
+                a.addEventListener('error', () => { this._markSoundFailed(name) })
                 this.audio[name] = a
             }
             catch(e) { /* graceful */ }
@@ -203,6 +203,17 @@ export default class UI
         }
         window.addEventListener('keydown', startAudio, { once: true })
         window.addEventListener('pointerdown', startAudio, { once: true })
+    }
+
+    _markSoundFailed(name)
+    {
+        if(!this.dom) return
+        const sel = `[data-sound="${name}"]`
+        document.querySelectorAll(sel).forEach(btn =>
+        {
+            btn.classList.add('is-failed')
+            btn.title = `${SOUND_LABELS[name] || name} failed to load`
+        })
     }
 
     _wireEvents()
