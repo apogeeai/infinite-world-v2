@@ -166,10 +166,11 @@ export default class UI
             const a = this.audio[name]
             if(!a) continue
             let target = 0
-            if(!muted)
+            if(!muted && name === mode)
             {
-                if(name === mode) target = 0.45
-                if(name === 'wind') target = Math.max(target, 0.1 + Math.min(speed / 8, 1) * 0.4)
+                // Wind mode scales with breeze speed; other modes hold a calm steady volume
+                if(name === 'wind') target = 0.1 + Math.min(speed / 8, 1) * 0.5
+                else                target = 0.45
             }
             // smooth
             a.volume = a.volume + (target - a.volume) * 0.15

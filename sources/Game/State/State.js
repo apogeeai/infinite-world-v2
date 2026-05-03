@@ -86,8 +86,9 @@ export default class State
 
     addMissionProgress(id, amount)
     {
-        const mission = this.missions.find(m => m.id === id)
-        if(!mission || mission.complete) return
+        // Missions cycle — only the current mission accepts progress
+        const mission = this.currentMission()
+        if(!mission || mission.id !== id || mission.complete) return
 
         mission.progress = Math.min(mission.target, mission.progress + amount)
         if(mission.progress >= mission.target)
