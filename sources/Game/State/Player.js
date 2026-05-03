@@ -49,46 +49,61 @@ export default class Player
         let targetVx = 0
         let targetVz = 0
 
-        const keysHeld = this.controls.keys.down.forward || this.controls.keys.down.backward || this.controls.keys.down.strafeLeft || this.controls.keys.down.strafeRight
+        const fwd  = this.controls.keys.down.forward
+        const back = this.controls.keys.down.backward
+        const left = this.controls.keys.down.strafeLeft
+        const right = this.controls.keys.down.strafeRight
+        const anyMove = fwd || back || left || right
+        const cameraOK = this.camera.mode !== Camera.MODE_FLY
 
-        if(!paused && this.camera.mode !== Camera.MODE_FLY && keysHeld)
+        // Direction comes from the mouse if it has moved; otherwise keyboard chooses it.
+        // Speed only happens when W (forward) or S (backward) is held.
+        if(!paused && cameraOK && anyMove)
         {
-            this.rotation = this.camera.thirdPerson.theta
+            const useMouse = this.controls.pointer.hasMoved && !this.controls.pointer.down && !this.state.viewport.pointerLock.active
 
-            if(this.controls.keys.down.forward)
+            // ----- Mouse steers, keyboard accelerates -----
+            if(useMouse && (fwd || back))
             {
-                if(this.controls.keys.down.strafeLeft)       this.rotation += Math.PI * 0.25
-                else if(this.controls.keys.down.strafeRight) this.rotation -= Math.PI * 0.25
-            }
-            else if(this.controls.keys.down.backward)
-            {
-                if(this.controls.keys.down.strafeLeft)       this.rotation += Math.PI * 0.75
-                else if(this.controls.keys.down.strafeRight) this.rotation -= Math.PI * 0.75
-                else                                         this.rotation -= Math.PI
-            }
-            else if(this.controls.keys.down.strafeLeft)      this.rotation += Math.PI * 0.5
-            else if(this.controls.keys.down.strafeRight)     this.rotation -= Math.PI * 0.5
+                const vp = this.state.viewport
+                const vw = vp.width || window.innerWidth
+                const vh = vp.height || window.innerHeight
+                const nx = (this.controls.pointer.position.x - vw * 0.5) / (vw * 0.5)
+                const ny = (this.controls.pointer.position.y - vh * 0.5) / (vh * 0.5)
+                const len = Math.hypot(nx, ny)
+                const dead = 0.04
 
-            const moveSpeed = this.controls.keys.down.boost ? this.inputBoostSpeed : this.inputSpeed
-            targetVx = -Math.sin(this.rotation) * moveSpeed
-            targetVz = -Math.cos(this.rotation) * moveSpeed
-        }
-        // Mouse-driven breeze: cursor offset from screen center sets drift direction
-        else if(!paused && this.camera.mode !== Camera.MODE_FLY && this.controls.pointer.hasMoved && !this.controls.pointer.down && !this.state.viewport.pointerLock.active)
-        {
-            const vp = this.state.viewport
-            const vw = vp.width || window.innerWidth
-            const vh = vp.height || window.innerHeight
-            const nx = (this.controls.pointer.position.x - vw * 0.5) / (vw * 0.5)
-            const ny = (this.controls.pointer.position.y - vh * 0.5) / (vh * 0.5)
-            const len = Math.hypot(nx, ny)
-            const dead = 0.08
-            if(len > dead)
+                if(len > dead)
+                {
+                    // Cursor up = forward (away from camera), right = strafe right
+                    this.rotation = this.camera.thirdPerson.theta + Math.atan2(-nx, -ny)
+                    if(back) this.rotation += Math.PI
+
+                    const moveSpeed = this.controls.keys.down.boost ? this.inputBoostSpeed : this.inputSpeed
+                    targetVx = -Math.sin(this.rotation) * moveSpeed
+                    targetVz = -Math.cos(this.rotation) * moveSpeed
+                }
+            }
+            // ----- Pure keyboard fallback (no mouse yet, or strafe-only press) -----
+            else
             {
-                const trim = Math.min(1, (len - dead) / (0.55 - dead)) // full speed at ~55% from center
-                const moveSpeed = (this.controls.keys.down.boost ? this.inputBoostSpeed : this.inputSpeed) * trim
-                // Camera-relative direction: cursor up = forward, right = strafe right
-                this.rotation = this.camera.thirdPerson.theta + Math.atan2(-nx, -ny)
+                this.rotation = this.camera.thirdPerson.theta
+
+                if(fwd)
+                {
+                    if(left)       this.rotation += Math.PI * 0.25
+                    else if(right) this.rotation -= Math.PI * 0.25
+                }
+                else if(back)
+                {
+                    if(left)       this.rotation += Math.PI * 0.75
+                    else if(right) this.rotation -= Math.PI * 0.75
+                    else           this.rotation -= Math.PI
+                }
+                else if(left)  this.rotation += Math.PI * 0.5
+                else if(right) this.rotation -= Math.PI * 0.5
+
+                const moveSpeed = this.controls.keys.down.boost ? this.inputBoostSpeed : this.inputSpeed
                 targetVx = -Math.sin(this.rotation) * moveSpeed
                 targetVz = -Math.cos(this.rotation) * moveSpeed
             }
