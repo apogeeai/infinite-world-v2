@@ -65,6 +65,17 @@ export default class UI
                     <button data-pause-resume>Resume</button>
                     <button data-pause-zen>Toggle Zen Mode</button>
                     <button data-pause-hud>Toggle HUD</button>
+                    <div class="hud-pause-section">
+                        <div class="hud-label">Sounds <span class="hud-sound-mode" data-pause-sound-mode>green noise</span></div>
+                        <div class="hud-sound-buttons">
+                            <button data-sound="greenNoise">Green Noise</button>
+                            <button data-sound="wind">Wind</button>
+                            <button data-sound="leaves">Leaves</button>
+                            <button data-sound="ocean">Ocean</button>
+                            <button data-sound="crickets">Crickets</button>
+                            <button data-sound="mute">Mute</button>
+                        </div>
+                    </div>
                     <div class="hud-pause-controls">
                         <strong>Controls</strong><br>
                         WASD move • Space/E up • Q down • Ctrl boost<br>
@@ -85,6 +96,7 @@ export default class UI
             missionProgress: root.querySelector('[data-mission-progress]'),
             breezeFill:      root.querySelector('[data-breeze-fill]'),
             soundMode:       root.querySelector('[data-sound-mode]'),
+            pauseSoundMode:  root.querySelector('[data-pause-sound-mode]'),
             zenLine:         root.querySelector('[data-zen-line]'),
             toast:           root.querySelector('[data-toast]'),
             pauseOverlay:    root.querySelector('[data-pause-overlay]'),
@@ -194,7 +206,9 @@ export default class UI
 
         // Sound mode label
         const muted = s.muted
-        this.dom.soundMode.textContent = muted ? 'muted' : (SOUND_LABELS[s.soundMode] || s.soundMode)
+        const modeLabel = muted ? 'muted' : (SOUND_LABELS[s.soundMode] || s.soundMode)
+        this.dom.soundMode.textContent = modeLabel
+        if(this.dom.pauseSoundMode) this.dom.pauseSoundMode.textContent = modeLabel
 
         // HUD visibility
         const hideAll = s.hudHidden
