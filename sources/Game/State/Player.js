@@ -49,67 +49,27 @@ export default class Player
         let targetVx = 0
         let targetVz = 0
 
-        const fwd  = this.controls.keys.down.forward
-        const back = this.controls.keys.down.backward
-        const left = this.controls.keys.down.strafeLeft
-        const right = this.controls.keys.down.strafeRight
-        const anyKey = fwd || back || left || right
-        const cameraOK = this.camera.mode !== Camera.MODE_FLY
-
-        if(!paused && cameraOK)
+        if(!paused && this.camera.mode !== Camera.MODE_FLY && (this.controls.keys.down.forward || this.controls.keys.down.backward || this.controls.keys.down.strafeLeft || this.controls.keys.down.strafeRight))
         {
-            // ----- Mouse alone drives the breeze (no click required) -----
-            // Cursor offset from screen center sets BOTH direction and speed.
-            const pointerOK = this.controls.pointer.hasMoved && !this.state.viewport.pointerLock.active
-            let usedMouse = false
+            this.rotation = this.camera.thirdPerson.theta
 
-            if(pointerOK && !anyKey)
+            if(this.controls.keys.down.forward)
             {
-                const vp = this.state.viewport
-                const vw = vp.width || window.innerWidth
-                const vh = vp.height || window.innerHeight
-                const nx = (this.controls.pointer.position.x - vw * 0.5) / (vw * 0.5)
-                const ny = (this.controls.pointer.position.y - vh * 0.5) / (vh * 0.5)
-                const len = Math.hypot(nx, ny)
-                const dead = 0.10  // small "rest zone" in the middle so you can stop
-
-                if(len > dead)
-                {
-                    const trim = Math.min(1, (len - dead) / (0.55 - dead))
-                    // Holding the mouse button gives a speed boost (your "click forwards")
-                    const baseSpeed = this.controls.pointer.down ? this.inputBoostSpeed : this.inputSpeed
-                    const moveSpeed = baseSpeed * trim
-                    // Cursor up = forward (away from camera); right = strafe right
-                    this.rotation = this.camera.thirdPerson.theta + Math.atan2(-nx, -ny)
-                    targetVx = -Math.sin(this.rotation) * moveSpeed
-                    targetVz = -Math.cos(this.rotation) * moveSpeed
-                    usedMouse = true
-                }
+                if(this.controls.keys.down.strafeLeft)       this.rotation += Math.PI * 0.25
+                else if(this.controls.keys.down.strafeRight) this.rotation -= Math.PI * 0.25
             }
-
-            // ----- Keyboard fallback (still works for anyone using WASD) -----
-            if(!usedMouse && anyKey)
+            else if(this.controls.keys.down.backward)
             {
-                this.rotation = this.camera.thirdPerson.theta
-
-                if(fwd)
-                {
-                    if(left)       this.rotation += Math.PI * 0.25
-                    else if(right) this.rotation -= Math.PI * 0.25
-                }
-                else if(back)
-                {
-                    if(left)       this.rotation += Math.PI * 0.75
-                    else if(right) this.rotation -= Math.PI * 0.75
-                    else           this.rotation -= Math.PI
-                }
-                else if(left)  this.rotation += Math.PI * 0.5
-                else if(right) this.rotation -= Math.PI * 0.5
-
-                const moveSpeed = this.controls.keys.down.boost ? this.inputBoostSpeed : this.inputSpeed
-                targetVx = -Math.sin(this.rotation) * moveSpeed
-                targetVz = -Math.cos(this.rotation) * moveSpeed
+                if(this.controls.keys.down.strafeLeft)       this.rotation += Math.PI * 0.75
+                else if(this.controls.keys.down.strafeRight) this.rotation -= Math.PI * 0.75
+                else                                         this.rotation -= Math.PI
             }
+            else if(this.controls.keys.down.strafeLeft)      this.rotation += Math.PI * 0.5
+            else if(this.controls.keys.down.strafeRight)     this.rotation -= Math.PI * 0.5
+
+            const moveSpeed = this.controls.keys.down.boost ? this.inputBoostSpeed : this.inputSpeed
+            targetVx = -Math.sin(this.rotation) * moveSpeed
+            targetVz = -Math.cos(this.rotation) * moveSpeed
         }
 
         // Smooth current velocity toward target (frame-rate independent)

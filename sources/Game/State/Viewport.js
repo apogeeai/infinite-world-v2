@@ -25,6 +25,17 @@ export default class Viewport
             this.pointerLock.toggle()
         })
 
+        // Counter-Strike-style: clicking anywhere in the canvas area locks the pointer
+        // so mouse moves rotate the camera continuously. Esc releases (browser default).
+        window.addEventListener('mousedown', (event) =>
+        {
+            if(this.pointerLock.active || this.state.paused) return
+            // Ignore clicks on UI (HUD buttons, pause menu, etc.)
+            const target = event.target
+            if(target && target.closest && target.closest('.hud, .hud-pause, .hud-summary, button, a, input, select, textarea')) return
+            this.pointerLock.activate()
+        })
+
         this.controls.events.on('fullscreenDown', () =>
         {
             this.fullscreen.toggle()
