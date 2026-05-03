@@ -103,6 +103,7 @@ export default class Grass
         this.material.uniforms.uTime.value = 0
         this.material.uniforms.uGrassDistance.value = this.size
         this.material.uniforms.uPlayerPosition.value = new THREE.Vector3()
+        this.material.uniforms.uPlayerVelocity.value = new THREE.Vector3()
         this.material.uniforms.uTerrainSize.value = engineChunks.minSize
         this.material.uniforms.uTerrainTextureSize.value = engineTerrains.segments
         this.material.uniforms.uTerrainATexture.value = null
@@ -144,6 +145,11 @@ export default class Grass
         this.mesh.position.set(playerPosition[0], 0, playerPosition[2])
         // this.mesh.position.set(playerPosition[0], playerPosition[1], playerPosition[2])
         this.material.uniforms.uPlayerPosition.value.set(playerPosition[0], playerPosition[1], playerPosition[2])
+        this.material.uniforms.uPlayerVelocity.value.set(
+            playerState.position.delta[0],
+            playerState.position.delta[1],
+            playerState.position.delta[2]
+        )
     
         // Get terrain data
         const aChunkState = engineChunks.getDeepestChunkForPosition(playerPosition[0], playerPosition[2])

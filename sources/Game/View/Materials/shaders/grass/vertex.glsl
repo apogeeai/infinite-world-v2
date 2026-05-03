@@ -3,6 +3,7 @@
 uniform float uTime;
 uniform float uGrassDistance;
 uniform vec3 uPlayerPosition;
+uniform vec3 uPlayerVelocity;
 uniform float uTerrainSize;
 uniform float uTerrainTextureSize;
 uniform sampler2D uTerrainATexture;
@@ -92,6 +93,24 @@ void main()
     modelPosition.x += (noiseColor.x - 0.5) * tipness * scale;
     modelPosition.z += (noiseColor.y - 0.5) * tipness * scale;
 
+    // Breeze player reaction: bend blades away from player, stronger when player moves
+    vec2 toPlayer = modelCenter.xz - uPlayerPosition.xz;
+    float distToPlayer = length(toPlayer);
+    float breezeRadius = 8.0;
+    float breezeFalloff = 1.0 - smoothstep(0.0, breezeRadius, distToPlayer);
+    vec2 awayDir = normalize(toPlayer + vec2(0.0001));
+    float velLen = length(uPlayerVelocity.xz);
+    // Bend in direction of travel (push grass forward)
+    vec2 pushDir = velLen > 0.001 ? normalize(uPlayerVelocity.xz) : awayDir;
+    float bend = breezeFalloff * tipness * scale * (0.6 + velLen * 8.0);
+    modelPosition.x += pushDir.x * bend;
+    modelPosition.z += pushDir.y * bend;
+    // A little radial outward push too (the spirit's presence)
+    modelPosition.x += awayDir.x * breezeFalloff * tipness * scale * 0.25;
+    modelPosition.z += awayDir.y * breezeFalloff * tipness * scale * 0.25;
+    // Lift tip slightly so grass swirls upward near the spirit
+    modelPosition.y += breezeFalloff * tipness * scale * 0.15;
+
     // Final position
     vec4 viewPosition = viewMatrix * modelPosition;
     gl_Position = projectionMatrix * viewPosition;
@@ -106,6 +125,10 @@ void main()
     vec3 uGrassShadedColor = vec3(0.52 / 1.3, 0.65 / 1.3, 0.26 / 1.3);
     vec3 lowColor = mix(uGrassShadedColor, uGrassDefaultColor, 1.0 - scale); // Match the terrain
     vec3 color = mix(lowColor, uGrassDefaultColor, tipness);
+
+    // Brighten grass near the breeze (toward emerald)
+    vec3 breezeColor = vec3(0.28, 1.0, 0.61);
+    color = mix(color, breezeColor, breezeFalloff * 0.35);
 
     // Sun shade
     float sunShade = getSunShade(normal);

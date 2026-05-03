@@ -115,6 +115,7 @@ export default class Terrains
 
         this.material.uniforms.uPlayerPosition.value.set(playerPosition[0], playerPosition[1], playerPosition[2])
         this.material.uniforms.uSunPosition.value.set(sunState.position.x, sunState.position.y, sunState.position.z)
+        this.material.uniforms.uTime.value = this.state.time.elapsed
     }
 
     resize()

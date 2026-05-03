@@ -9,6 +9,7 @@ export default function TerrainMaterial()
         uniforms:
         {
             uPlayerPosition: { value: null },
+            uTime: { value: 0 },
             uGradientTexture: { value: null },
             uLightnessSmoothness: { value: null },
             uFresnelOffset: { value: null },

@@ -8,12 +8,16 @@ export default function PlayerMaterial()
     const material = new THREE.ShaderMaterial({
         uniforms:
         {
-            uColor: { value: null },
-            uLightnessSmoothness: { value: null },
-            uSunPosition: { value: null }
+            uColor: { value: new THREE.Color('#ffffff') },
+            uTime: { value: 0 },
+            uVelocity: { value: new THREE.Vector3() },
+            uSunPosition: { value: new THREE.Vector3() }
         },
         vertexShader: vertexShader,
-        fragmentShader: fragmentShader
+        fragmentShader: fragmentShader,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
     })
 
     return material

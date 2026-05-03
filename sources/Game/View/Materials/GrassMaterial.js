@@ -11,6 +11,7 @@ export default function GrassMaterial()
             uTime: { value: null },
             uGrassDistance: { value: null },
             uPlayerPosition: { value: null },
+            uPlayerVelocity: { value: null },
             uTerrainSize: { value: null },
             uTerrainTextureSize: { value: null },
             uTerrainATexture: { value: null },

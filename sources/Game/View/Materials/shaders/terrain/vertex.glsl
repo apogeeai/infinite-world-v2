@@ -1,4 +1,5 @@
 uniform vec3 uPlayerPosition;
+uniform float uTime;
 uniform float uLightnessSmoothness;
 uniform float uFresnelOffset;
 uniform float uFresnelScale;
@@ -22,6 +23,13 @@ varying vec3 vColor;
 void main()
 {
     vec4 modelPosition = modelMatrix * vec4(position, 1.0);
+
+    // Hills "breathing" — subtle vertex displacement using noise
+    float breath =
+        sin(modelPosition.x * 0.08 + uTime * 0.4) *
+        cos(modelPosition.z * 0.08 + uTime * 0.3);
+    modelPosition.y += breath * 0.25;
+
     vec4 viewPosition = viewMatrix * modelPosition;
     float depth = - viewPosition.z;
     gl_Position = projectionMatrix * viewPosition;
