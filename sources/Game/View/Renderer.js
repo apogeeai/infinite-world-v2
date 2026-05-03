@@ -30,8 +30,7 @@ export default class Renderer
         // Renderer
         this.instance = new THREE.WebGLRenderer({
             alpha: false,
-            antialias: true,
-            preserveDrawingBuffer: true
+            antialias: true
         })
         
         this.instance.sortObjects = false
@@ -77,6 +76,15 @@ export default class Renderer
             this.debug.stats.beforeRender()
 
         this.instance.render(this.scene, this.camera.instance)
+
+        // Photo mode capture: only grab the canvas immediately after a render,
+        // so we don't need preserveDrawingBuffer (which slows the renderer).
+        if(this.state._captureRequested)
+        {
+            try { this.state._capturedDataURL = this.instance.domElement.toDataURL('image/png') }
+            catch(e) { this.state._captureFailed = true }
+            this.state._captureRequested = false
+        }
 
         if(this.debug.stats)
             this.debug.stats.afterRender()

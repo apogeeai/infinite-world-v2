@@ -37,7 +37,7 @@ export default class Controls
             { codes: [ 'ArrowDown', 'KeyS' ],                                     name: 'backward' },
             { codes: [ 'ArrowLeft', 'KeyA' ],                                     name: 'strafeLeft' },
             { codes: [ 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight' ], name: 'boost' },
-            { codes: [ 'KeyP' ],                                                  name: 'pointerLock' },
+            { codes: [ 'KeyK' ],                                                  name: 'pointerLock' },
             { codes: [ 'KeyV' ],                                                  name: 'cameraMode' },
             { codes: [ 'KeyB' ],                                                  name: 'debug' },
             { codes: [ 'KeyF' ],                                                  name: 'fullscreen' },
@@ -48,7 +48,7 @@ export default class Controls
             { codes: [ 'KeyM' ],                                                  name: 'muteToggle' },
             { codes: [ 'Escape' ],                                                name: 'pause' },
             { codes: [ 'KeyT' ],                                                  name: 'timeOfDay' },
-            { codes: [ 'KeyL' ],                                                  name: 'photoMode' },
+            { codes: [ 'KeyP', 'KeyL' ],                                          name: 'photoMode' },
             { codes: [ 'KeyN' ],                                                  name: 'moodCycle' },
         ]
 

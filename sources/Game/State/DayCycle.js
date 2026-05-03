@@ -26,12 +26,33 @@ export default class DayCycle
 
     update()
     {
-        // Always-night: amounts stay locked. Progress stays at midnight so Sun.update
+        // Always-night: progress stays at midnight so Sun.update
         // places the sun below the horizon and the moon (mirror) sits overhead.
         this.progress = 0.5
-        this.dayAmount = 0
-        this.duskAmount = 0
-        this.nightAmount = 1
+
+        // Mood preset live-modulates the night-vs-twilight balance
+        const mood = this.state.moodPreset
+        if(mood === 'dreamy')
+        {
+            // Twilight blush — slight dusk, more colour in the sky
+            this.dayAmount = 0
+            this.duskAmount = 0.35
+            this.nightAmount = 0.65
+        }
+        else if(mood === 'quiet')
+        {
+            // Moonless deep: pure night, very little ambient colour
+            this.dayAmount = 0
+            this.duskAmount = 0
+            this.nightAmount = 1
+        }
+        else
+        {
+            // Deep night (default)
+            this.dayAmount = 0
+            this.duskAmount = 0
+            this.nightAmount = 1
+        }
     }
 
     setDebug()

@@ -114,6 +114,8 @@ export default class Ambience
         this._setWindChimes()
         this._setRain()
         this._setAurora()
+        this._northVec = new THREE.Vector3(0, 0, -1)
+        this._camDir = new THREE.Vector3()
         this._setSkyLanterns()
         this._setBalloon()
         this._setConstellations()
@@ -535,6 +537,7 @@ export default class Ambience
         const s = 128
         const c = document.createElement('canvas'); c.width = c.height = s
         const ctx = c.getContext('2d')
+        const r = this.rand
         // Dark water disc
         const grad = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2)
         grad.addColorStop(0, '#0c1e3a')
@@ -542,13 +545,13 @@ export default class Ambience
         grad.addColorStop(1, 'rgba(10,22,43,0)')
         ctx.fillStyle = grad
         ctx.beginPath(); ctx.arc(s / 2, s / 2, s / 2 - 1, 0, Math.PI * 2); ctx.fill()
-        // Reflected stars
+        // Reflected stars (seeded — deterministic per daily seed)
         ctx.fillStyle = 'rgba(220,235,255,0.85)'
         for(let i = 0; i < 18; i++)
         {
-            const a = Math.random() * Math.PI * 2
-            const r = Math.random() * (s / 2 - 6)
-            ctx.beginPath(); ctx.arc(s / 2 + Math.cos(a) * r, s / 2 + Math.sin(a) * r, 0.6 + Math.random() * 1.2, 0, Math.PI * 2); ctx.fill()
+            const a = r() * Math.PI * 2
+            const rr = r() * (s / 2 - 6)
+            ctx.beginPath(); ctx.arc(s / 2 + Math.cos(a) * rr, s / 2 + Math.sin(a) * rr, 0.6 + r() * 1.2, 0, Math.PI * 2); ctx.fill()
         }
         // Pale moon reflection blur
         ctx.fillStyle = 'rgba(245,238,210,0.18)'
@@ -1001,7 +1004,21 @@ export default class Ambience
         this.aurora.t += dt
         // Slow fade in/out cycle (~3 minutes)
         const cycle = (Math.sin(this.aurora.t * 0.035) * 0.5 + 0.5) * 0.55
-        this.aurora.mat.opacity = cycle
+        // Stronger when the player faces north (aurora plane sits at -Z in skyGroup)
+        let facing = 1
+        try
+        {
+            const cam = this.view.camera && this.view.camera.instance
+            if(cam)
+            {
+                cam.getWorldDirection(this._camDir)
+                // Dot with north (0,0,-1); remap [-1..1] to [0.25..1]
+                const d = -this._camDir.z
+                facing = 0.25 + Math.max(0, d) * 0.75
+            }
+        }
+        catch(e) { /* ignore */ }
+        this.aurora.mat.opacity = cycle * facing
         // Drift texture
         this.aurora.tex.offset.x = (this.aurora.t * 0.005) % 1
     }

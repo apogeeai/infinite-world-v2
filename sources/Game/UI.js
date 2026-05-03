@@ -68,6 +68,7 @@ export default class UI
             <div class="hud-landmark" data-landmark></div>
             <div class="hud-melody" data-melody></div>
             <div class="hud-rain" data-rain>soft rain</div>
+            <div class="hud-rain-dim" data-rain-dim></div>
             <div class="hud-summary" data-summary>
                 <div class="hud-summary-panel">
                     <div class="hud-summary-eyebrow">Break complete</div>
@@ -150,6 +151,7 @@ export default class UI
             landmark:        root.querySelector('[data-landmark]'),
             melody:          root.querySelector('[data-melody]'),
             rain:            root.querySelector('[data-rain]'),
+            rainDim:         root.querySelector('[data-rain-dim]'),
             pauseMood:       pause.querySelector('[data-pause-mood]'),
             score:           root.querySelector('[data-score]'),
             level:           root.querySelector('[data-level]'),
@@ -220,11 +222,30 @@ export default class UI
 
     _capturePhoto()
     {
-        try
+        // Ask the renderer to grab the canvas right after its next render
+        this.state._captureRequested = true
+        this.state._capturedDataURL = null
+        this.state._captureFailed = false
+        this._captureWaiting = true
+        this._captureTimeout = 0
+    }
+
+    _drainCapture(dt)
+    {
+        if(!this._captureWaiting) return
+        this._captureTimeout += dt
+        if(this.state._captureFailed)
         {
-            const canvas = document.querySelector('canvas')
-            if(!canvas) return
-            const url = canvas.toDataURL('image/png')
+            this._captureWaiting = false
+            this.state._captureFailed = false
+            this.state.lastToast = { kind: 'photo', text: 'Could not save photo', age: 0, life: 2 }
+            return
+        }
+        if(this.state._capturedDataURL)
+        {
+            const url = this.state._capturedDataURL
+            this.state._capturedDataURL = null
+            this._captureWaiting = false
             const a = document.createElement('a')
             const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
             a.href = url
@@ -234,10 +255,49 @@ export default class UI
             a.remove()
             this.state.lastToast = { kind: 'photo', text: '✦ Photo saved ✦', age: 0, life: 2 }
         }
-        catch(e)
+        else if(this._captureTimeout > 1.5)
         {
+            this._captureWaiting = false
+            this.state._captureRequested = false
             this.state.lastToast = { kind: 'photo', text: 'Could not save photo', age: 0, life: 2 }
         }
+    }
+
+    _updateRainPatter(on)
+    {
+        // Subtle filtered white-noise patter; uses an existing AudioContext if Ambience created one
+        try
+        {
+            if(on && !this._rainNoise)
+            {
+                const ambience = window.__ambience_ctx_provider || null
+                const Ctx = window.AudioContext || window.webkitAudioContext
+                if(!Ctx) return
+                this._rainCtx = ambience || new Ctx()
+                const ctx = this._rainCtx
+                const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
+                const data = buf.getChannelData(0)
+                for(let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.5
+                const src = ctx.createBufferSource()
+                src.buffer = buf
+                src.loop = true
+                const filter = ctx.createBiquadFilter()
+                filter.type = 'lowpass'
+                filter.frequency.value = 1400
+                const gain = ctx.createGain()
+                gain.gain.value = 0
+                src.connect(filter).connect(gain).connect(ctx.destination)
+                src.start()
+                this._rainNoise = { src, gain }
+            }
+            if(this._rainNoise)
+            {
+                const target = on ? 0.06 : 0
+                const g = this._rainNoise.gain.gain
+                g.value = g.value + (target - g.value) * 0.05
+            }
+        }
+        catch(e) { /* graceful */ }
     }
 
     _setupAudio()
@@ -429,8 +489,11 @@ export default class UI
         }
         else this.dom.melody.style.display = 'none'
 
-        // Rain indicator
-        this.dom.rain.style.display = (s.raining && !s.photoMode) ? 'block' : 'none'
+        // Rain indicator + soft world-dim overlay + Web Audio patter
+        const rainOn = s.raining && !s.photoMode
+        this.dom.rain.style.display = rainOn ? 'block' : 'none'
+        this.dom.rainDim.style.opacity = rainOn ? '1' : '0'
+        this._updateRainPatter(rainOn && !s.muted)
 
         // End-of-session summary card
         if(!s.allMissionsDone) this._summaryDismissed = false
@@ -447,5 +510,8 @@ export default class UI
 
         // Audio
         this._updateAudio()
+
+        // Photo capture pipeline
+        this._drainCapture(this.state.time.delta || 0.016)
     }
 }

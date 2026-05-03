@@ -599,6 +599,18 @@
     pointer-events: none;
 }
 
+/* Soft world-dim overlay while it's raining (cool blue wash) */
+.hud-rain-dim
+{
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(30, 60, 90, 0.0) 0%, rgba(20, 40, 70, 0.22) 60%, rgba(10, 22, 40, 0.32) 100%);
+    opacity: 0;
+    transition: opacity 1.6s ease;
+}
+
 /* Photo mode overlay (cinematic letterbox + actions) */
 .hud-photo
 {
