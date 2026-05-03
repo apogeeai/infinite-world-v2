@@ -49,7 +49,9 @@ export default class Player
         let targetVx = 0
         let targetVz = 0
 
-        if(!paused && this.camera.mode !== Camera.MODE_FLY && (this.controls.keys.down.forward || this.controls.keys.down.backward || this.controls.keys.down.strafeLeft || this.controls.keys.down.strafeRight))
+        const keysHeld = this.controls.keys.down.forward || this.controls.keys.down.backward || this.controls.keys.down.strafeLeft || this.controls.keys.down.strafeRight
+
+        if(!paused && this.camera.mode !== Camera.MODE_FLY && keysHeld)
         {
             this.rotation = this.camera.thirdPerson.theta
 
@@ -70,6 +72,26 @@ export default class Player
             const moveSpeed = this.controls.keys.down.boost ? this.inputBoostSpeed : this.inputSpeed
             targetVx = -Math.sin(this.rotation) * moveSpeed
             targetVz = -Math.cos(this.rotation) * moveSpeed
+        }
+        // Mouse-driven breeze: cursor offset from screen center sets drift direction
+        else if(!paused && this.camera.mode !== Camera.MODE_FLY && this.controls.pointer.hasMoved && !this.controls.pointer.down && !this.state.viewport.pointerLock.active)
+        {
+            const vp = this.state.viewport
+            const vw = vp.width || window.innerWidth
+            const vh = vp.height || window.innerHeight
+            const nx = (this.controls.pointer.position.x - vw * 0.5) / (vw * 0.5)
+            const ny = (this.controls.pointer.position.y - vh * 0.5) / (vh * 0.5)
+            const len = Math.hypot(nx, ny)
+            const dead = 0.08
+            if(len > dead)
+            {
+                const trim = Math.min(1, (len - dead) / (0.55 - dead)) // full speed at ~55% from center
+                const moveSpeed = (this.controls.keys.down.boost ? this.inputBoostSpeed : this.inputSpeed) * trim
+                // Camera-relative direction: cursor up = forward, right = strafe right
+                this.rotation = this.camera.thirdPerson.theta + Math.atan2(-nx, -ny)
+                targetVx = -Math.sin(this.rotation) * moveSpeed
+                targetVz = -Math.cos(this.rotation) * moveSpeed
+            }
         }
 
         // Smooth current velocity toward target (frame-rate independent)

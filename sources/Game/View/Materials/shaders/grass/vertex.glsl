@@ -87,11 +87,26 @@ void main()
     // Tipness
     float tipness = step(2.0, mod(float(gl_VertexID) + 1.0, 3.0));
 
-    // Wind
-    vec2 noiseUv = modelPosition.xz * 0.02 + uTime * 0.05;
-    vec4 noiseColor = texture2D(uNoiseTexture, noiseUv);
-    modelPosition.x += (noiseColor.x - 0.5) * tipness * scale;
-    modelPosition.z += (noiseColor.y - 0.5) * tipness * scale;
+    // Wind — multi-octave for fluid, breathing motion
+    vec2 baseUv = modelPosition.xz * 0.018;
+    // Slow large gust
+    vec2 noiseUv1 = baseUv + uTime * 0.085;
+    vec4 noiseColor1 = texture2D(uNoiseTexture, noiseUv1);
+    // Faster ripple at finer scale
+    vec2 noiseUv2 = baseUv * 3.7 + uTime * 0.22;
+    vec4 noiseColor2 = texture2D(uNoiseTexture, noiseUv2);
+
+    // Combined sway (large gust dominates, ripple adds fluttery detail)
+    float swayX = (noiseColor1.x - 0.5) * 1.7 + (noiseColor2.x - 0.5) * 0.6;
+    float swayZ = (noiseColor1.y - 0.5) * 1.7 + (noiseColor2.y - 0.5) * 0.6;
+
+    // Sinusoidal global rolling wave so the field breathes together
+    float wave = sin(uTime * 1.2 + modelPosition.x * 0.18 + modelPosition.z * 0.14) * 0.18;
+
+    modelPosition.x += (swayX + wave) * tipness * scale;
+    modelPosition.z += (swayZ + wave * 0.7) * tipness * scale;
+    // Slight vertical bob so tips lift on the gust
+    modelPosition.y += abs(noiseColor1.x - 0.5) * tipness * scale * 0.12;
 
     // Breeze player reaction: bend blades hard around player along travel direction
     vec2 toPlayer = modelCenter.xz - uPlayerPosition.xz;

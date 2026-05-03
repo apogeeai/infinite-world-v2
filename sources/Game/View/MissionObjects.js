@@ -70,15 +70,15 @@ export default class MissionObjects
         this.sparkleTex = makeSparkleTexture()
 
         // Shared geometries/materials for dandelion puffs (cheap to instance)
-        const puffParts = buildPuffSpokes(28)
+        const puffParts = buildPuffSpokes(72)
         this._puffLineGeo = puffParts.lineGeo
         this._puffTipGeo  = puffParts.tipGeo
         this._puffLineMat = new THREE.LineBasicMaterial({
             color: FLUFF_COLOR, transparent: true, opacity: 0.85, depthWrite: false
         })
         this._puffTipMat  = new THREE.PointsMaterial({
-            color: FLUFF_COLOR, size: 0.07, sizeAttenuation: true,
-            map: this.sparkleTex, transparent: true, opacity: 0.95,
+            color: FLUFF_COLOR, size: 0.10, sizeAttenuation: true,
+            map: this.sparkleTex, transparent: true, opacity: 0.98,
             depthWrite: false, blending: THREE.AdditiveBlending
         })
 
@@ -236,7 +236,7 @@ export default class MissionObjects
     {
         // Pool of dandelion seed sprites (parachute fluff that drifts after a hit)
         this.seeds = []
-        const count = 80
+        const count = 240
         for(let i = 0; i < count; i++)
         {
             const mat = new THREE.SpriteMaterial({
@@ -273,25 +273,30 @@ export default class MissionObjects
         const driftZ = (pv && pv[2]) || 0
 
         let spawned = 0
+        const total = 38 + Math.floor(Math.random() * 10) // 38–47 seeds per dandelion
         for(const seed of this.seeds)
         {
-            if(spawned >= 16) break
+            if(spawned >= total) break
             if(seed.active) continue
             seed.active = true
             seed.life = 0
-            seed.maxLife = 1.6 + Math.random() * 1.0
+            seed.maxLife = 2.4 + Math.random() * 1.8
             seed.sprite.position.set(
-                px + (Math.random() - 0.5) * 0.1,
-                py + (Math.random() - 0.5) * 0.1,
-                pz + (Math.random() - 0.5) * 0.1
+                px + (Math.random() - 0.5) * 0.12,
+                py + (Math.random() - 0.5) * 0.12,
+                pz + (Math.random() - 0.5) * 0.12
             )
+            seed.sprite.scale.setScalar(0.14 + Math.random() * 0.10)
             seed.mat.opacity = 0.95
             seed.sprite.visible = true
             const a = Math.random() * Math.PI * 2
-            const r = 0.6 + Math.random() * 1.1
-            seed.vx = Math.cos(a) * r + driftX * 1.5
-            seed.vz = Math.sin(a) * r + driftZ * 1.5
-            seed.vy = 0.35 + Math.random() * 0.55
+            // Mostly horizontal burst with a slight upward bias
+            const r = 0.7 + Math.random() * 1.6
+            seed.vx = Math.cos(a) * r + driftX * 1.8
+            seed.vz = Math.sin(a) * r + driftZ * 1.8
+            seed.vy = 0.45 + Math.random() * 0.85
+            // Per-seed slight wind sway phase
+            seed.swayPhase = Math.random() * Math.PI * 2
             spawned++
         }
     }
@@ -487,13 +492,18 @@ export default class MissionObjects
                 seed.sprite.visible = false
                 continue
             }
-            // Gentle drag + tiny gravity
-            seed.vx *= 0.985
-            seed.vz *= 0.985
-            seed.vy = seed.vy * 0.985 - delta * 0.18
-            seed.sprite.position.x += seed.vx * delta
+            // High air-drag (very low ballistic coefficient — like real seed parachutes)
+            seed.vx *= 0.978
+            seed.vz *= 0.978
+            // After initial burst, the seed nearly floats — only a whisper of gravity
+            seed.vy = seed.vy * 0.96 - delta * 0.10
+            // Tiny per-seed wind drift so they don't all fall straight
+            const swayT = this.state.time.elapsed * 1.4 + (seed.swayPhase || 0)
+            const swayX = Math.sin(swayT) * 0.18 * delta
+            const swayZ = Math.cos(swayT * 0.9) * 0.18 * delta
+            seed.sprite.position.x += seed.vx * delta + swayX
             seed.sprite.position.y += seed.vy * delta
-            seed.sprite.position.z += seed.vz * delta
+            seed.sprite.position.z += seed.vz * delta + swayZ
             // Fade in fast, fade out slow
             const fadeIn = Math.min(1, seed.life / 0.15)
             const fadeOut = 1 - t

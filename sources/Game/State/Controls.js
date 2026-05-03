@@ -96,6 +96,8 @@ export default class Controls
         this.pointer.down = false
         this.pointer.deltaTemp = { x: 0, y: 0 }
         this.pointer.delta = { x: 0, y: 0 }
+        this.pointer.position = { x: 0, y: 0 }   // absolute screen position
+        this.pointer.hasMoved = false
 
         window.addEventListener('pointerdown', (event) =>
         {
@@ -106,6 +108,9 @@ export default class Controls
         {
             this.pointer.deltaTemp.x += event.movementX
             this.pointer.deltaTemp.y += event.movementY
+            this.pointer.position.x = event.clientX
+            this.pointer.position.y = event.clientY
+            this.pointer.hasMoved = true
         })
 
         window.addEventListener('pointerup', () =>
