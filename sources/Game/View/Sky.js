@@ -87,8 +87,8 @@ export default class Sky
         }
         this.sphere.material = new SkySphereMaterial()
         
-        this.sphere.material.uniforms.uColorDayCycleLow.value.set('#f0fff9')
-        this.sphere.material.uniforms.uColorDayCycleHigh.value.set('#2e89ff')
+        this.sphere.material.uniforms.uColorDayCycleLow.value.set('#8EF7FF')
+        this.sphere.material.uniforms.uColorDayCycleHigh.value.set('#1EA7FF')
         this.sphere.material.uniforms.uColorNightLow.value.set('#004794')
         this.sphere.material.uniforms.uColorNightHigh.value.set('#001624')
         this.sphere.material.uniforms.uColorSun.value.set('#ff531a')

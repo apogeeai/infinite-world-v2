@@ -45,9 +45,9 @@ void main()
     vec3 worldNormal = normalize(mat3(modelMatrix[0].xyz, modelMatrix[1].xyz, modelMatrix[2].xyz) * normal);
     vec3 viewNormal = normalize(normalMatrix * normal);
 
-    // Color
-    vec3 uGrassDefaultColor = vec3(0.52, 0.65, 0.26);
-    vec3 uGrassShadedColor = vec3(0.52 / 1.3, 0.65 / 1.3, 0.26 / 1.3);
+    // Color (toy-island palette)
+    vec3 uGrassDefaultColor = vec3(0.157, 0.831, 0.278); // #28D447
+    vec3 uGrassShadedColor  = vec3(0.082, 0.569, 0.227); // #15913A
     
     // Grass distance attenuation
     // Terrain must match the bottom of the grass which is darker

@@ -1,0 +1,168 @@
+Yep — shift it from **dark dreamy meadow** → **sunny Wii Sports Resort / toy-island vibe** 🌴🌊
+
+## Color palette target
+
+```js
+const PALETTE = {
+  skyTop: "#1EA7FF",
+  skyBottom: "#8EF7FF",
+
+  grassLight: "#7CFF3A",
+  grassMid: "#28D447",
+  grassDark: "#15913A",
+
+  hillsLight: "#4BE35D",
+  hillsDark: "#168A3A",
+
+  ocean: "#18B7E8",
+  breezeCore: "#B9F8FF",
+  breezeTrail: "#DFFFFA",
+  sparkle: "#FFFFFF"
+}
+```
+
+## Apply palette pseudo-code
+
+```js
+function applyWorldPalette(scene) {
+  sky.material.uniforms.topColor.value.set(PALETTE.skyTop)
+  sky.material.uniforms.bottomColor.value.set(PALETTE.skyBottom)
+
+  grass.material.uniforms.lightColor.value.set(PALETTE.grassLight)
+  grass.material.uniforms.midColor.value.set(PALETTE.grassMid)
+  grass.material.uniforms.darkColor.value.set(PALETTE.grassDark)
+
+  hills.material.color.set(PALETTE.hillsLight)
+  distantHills.material.color.set(PALETTE.hillsDark)
+
+  fog.color.set(PALETTE.skyBottom)
+  scene.background = new THREE.Color(PALETTE.skyTop)
+}
+```
+
+## Whimsical breeze player
+
+```js
+const breeze = {
+  position: new THREE.Vector3(),
+  velocity: new THREE.Vector3(),
+  radius: 6,
+  trailPoints: [],
+  sparkles: [],
+  leafBits: []
+}
+```
+
+```js
+function updateBreeze(delta) {
+  moveBreezeFromInput(delta)
+  updateTrail()
+  updateSparkles(delta)
+  bendGrassAroundBreeze()
+}
+```
+
+## Breeze trail pseudo-code
+
+```js
+function updateTrail() {
+  breeze.trailPoints.unshift(breeze.position.clone())
+
+  if (breeze.trailPoints.length > 45) {
+    breeze.trailPoints.pop()
+  }
+
+  trailMesh.geometry.setFromPoints(breeze.trailPoints)
+
+  trailMaterial.opacity = 0.35
+  trailMaterial.color.set(PALETTE.breezeTrail)
+}
+```
+
+## Sparkly wind ribbon idea
+
+```js
+function updateSparkles(delta) {
+  for (const sparkle of breeze.sparkles) {
+    sparkle.age += delta
+
+    const swirl = Math.sin(sparkle.age * 8 + sparkle.seed) * 0.5
+
+    sparkle.position.copy(breeze.position)
+    sparkle.position.x += swirl
+    sparkle.position.y += Math.sin(sparkle.age * 4) * 0.4
+    sparkle.position.z += Math.cos(sparkle.age * 6 + sparkle.seed) * 0.5
+
+    sparkle.opacity = 1 - sparkle.age / sparkle.life
+
+    if (sparkle.age > sparkle.life) resetSparkle(sparkle)
+  }
+}
+```
+
+## Detailed grass movement around breeze
+
+```js
+function bendGrassAroundBreeze(time) {
+  for (const blade of grassBlades) {
+    const toBlade = blade.position.clone().sub(breeze.position)
+    const distance = toBlade.length()
+
+    const normalWind =
+      Math.sin(time * 2 + blade.position.x * 0.4) * 0.08
+
+    if (distance < breeze.radius) {
+      const force = 1 - distance / breeze.radius
+      const direction = toBlade.normalize()
+
+      blade.rotation.z =
+        direction.x * force * 0.75 +
+        normalWind
+
+      blade.rotation.x =
+        direction.z * force * 0.75
+
+      blade.scale.y = 1 + force * 0.18
+
+      blade.material.color.lerp(
+        new THREE.Color(PALETTE.grassLight),
+        force * 0.15
+      )
+    } else {
+      blade.rotation.x *= 0.9
+      blade.rotation.z *= 0.9
+      blade.scale.y += (1 - blade.scale.y) * 0.08
+      blade.material.color.lerp(
+        new THREE.Color(PALETTE.grassMid),
+        0.03
+      )
+    }
+  }
+}
+```
+
+## Make it feel more “toy island”
+
+Add:
+
+```js
+worldSettings = {
+  saturation: 1.25,
+  contrast: 1.1,
+  fogDensity: 0.015,
+  grassChunkPattern: true,
+  softRoundHills: true,
+  palmTrees: true,
+  oceanHorizon: true,
+  chunkyClouds: true
+}
+```
+
+## TL;DR 🌈🌬️
+
+* Brighten sky: **blue → aqua**
+* Grass: **lime / saturated green checker feel**
+* Breeze: **transparent cyan swirl**
+* Add **white sparkle trail**
+* Grass bends outward as breeze passes
+* Add **palms, ocean, chunky clouds** for Wii-like charm

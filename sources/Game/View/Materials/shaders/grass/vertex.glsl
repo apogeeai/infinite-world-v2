@@ -120,15 +120,17 @@ void main()
     vec3 worldNormal = normalize(mat3(modelMatrix[0].xyz, modelMatrix[1].xyz, modelMatrix[2].xyz) * normal);
     vec3 viewNormal = normalize(normalMatrix * normal);
 
-    // Grass color
-    vec3 uGrassDefaultColor = vec3(0.52, 0.65, 0.26);
-    vec3 uGrassShadedColor = vec3(0.52 / 1.3, 0.65 / 1.3, 0.26 / 1.3);
-    vec3 lowColor = mix(uGrassShadedColor, uGrassDefaultColor, 1.0 - scale); // Match the terrain
-    vec3 color = mix(lowColor, uGrassDefaultColor, tipness);
+    // Grass color (Wii-resort palette: lime tips, saturated mid, deep dark base)
+    vec3 uGrassLightColor   = vec3(0.486, 1.000, 0.227); // #7CFF3A
+    vec3 uGrassDefaultColor = vec3(0.157, 0.831, 0.278); // #28D447
+    vec3 uGrassShadedColor  = vec3(0.082, 0.569, 0.227); // #15913A
+    vec3 lowColor = mix(uGrassShadedColor, uGrassDefaultColor, 1.0 - scale);
+    // Tips lean toward bright lime
+    vec3 tipColor = mix(uGrassDefaultColor, uGrassLightColor, 0.6);
+    vec3 color = mix(lowColor, tipColor, tipness);
 
-    // Brighten grass near the breeze (toward emerald)
-    vec3 breezeColor = vec3(0.28, 1.0, 0.61);
-    color = mix(color, breezeColor, breezeFalloff * 0.35);
+    // Brighten grass near the breeze (lime pop)
+    color = mix(color, uGrassLightColor, breezeFalloff * 0.45);
 
     // Sun shade
     float sunShade = getSunShade(normal);
