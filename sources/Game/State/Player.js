@@ -122,11 +122,14 @@ export default class Player
         const elevation = chunks.getElevationForPosition(this.position.current[0], this.position.current[2])
         const ground = elevation ? elevation : 0
 
-        // Idle bobbing — only when nearly still and on the ground
+        // Idle bobbing — only when nearly still and on the ground; positive offset only
+        // so the breeze can never dip below the ground.
         const horizSpeed = Math.hypot(this.velocity[0], this.velocity[2])
         const idle = horizSpeed < 0.4 && Math.abs(verticalInput) < 0.001
-        const bob = idle ? Math.sin(this.time.elapsed * 1.8) * 0.08 : 0
+        const bob = idle ? (Math.sin(this.time.elapsed * 1.8) * 0.5 + 0.5) * 0.16 : 0
 
-        this.position.current[1] = ground + this.verticalOffset + bob
+        let finalY = ground + this.verticalOffset + bob
+        if(finalY < ground) finalY = ground
+        this.position.current[1] = finalY
     }
 }

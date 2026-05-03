@@ -59,36 +59,43 @@ export default class UI
             </div>
             <div class="hud-hint">Press H to hide • Z zen • M mute • Esc pause</div>
             <div class="hud-toast" data-toast></div>
-            <div class="hud-pause" data-pause-overlay>
-                <div class="hud-pause-panel">
-                    <div class="hud-pause-title">Paused</div>
-                    <button data-pause-resume>Resume</button>
-                    <button data-pause-zen>Toggle Zen Mode</button>
-                    <button data-pause-hud>Toggle HUD</button>
-                    <div class="hud-pause-section">
-                        <div class="hud-label">Sounds <span class="hud-sound-mode" data-pause-sound-mode>green noise</span></div>
-                        <div class="hud-sound-buttons">
-                            <button data-sound="greenNoise">Green Noise</button>
-                            <button data-sound="wind">Wind</button>
-                            <button data-sound="leaves">Leaves</button>
-                            <button data-sound="ocean">Ocean</button>
-                            <button data-sound="crickets">Crickets</button>
-                            <button data-sound="mute">Mute</button>
-                        </div>
+        `
+
+        // Pause overlay lives OUTSIDE the HUD root so it remains visible even when the HUD is hidden
+        const pause = document.createElement('div')
+        pause.className = 'hud-pause'
+        pause.setAttribute('data-pause-overlay', '')
+        pause.innerHTML = `
+            <div class="hud-pause-panel">
+                <div class="hud-pause-title">Paused</div>
+                <button data-pause-resume>Resume</button>
+                <button data-pause-zen>Toggle Zen Mode</button>
+                <button data-pause-hud>Toggle HUD</button>
+                <div class="hud-pause-section">
+                    <div class="hud-label">Sounds <span class="hud-sound-mode" data-pause-sound-mode>green noise</span></div>
+                    <div class="hud-sound-buttons">
+                        <button data-sound="greenNoise">Green Noise</button>
+                        <button data-sound="wind">Wind</button>
+                        <button data-sound="leaves">Leaves</button>
+                        <button data-sound="ocean">Ocean</button>
+                        <button data-sound="crickets">Crickets</button>
+                        <button data-sound="mute">Mute</button>
                     </div>
-                    <div class="hud-pause-controls">
-                        <strong>Controls</strong><br>
-                        WASD move • Space/E up • Q down • Ctrl boost<br>
-                        H hide HUD • Z zen • M mute • Esc pause • T cycle time
-                    </div>
+                </div>
+                <div class="hud-pause-controls">
+                    <strong>Controls</strong><br>
+                    WASD move • Space/E up • Q down • Ctrl boost<br>
+                    H hide HUD • Z zen • M mute • Esc pause • T cycle time
                 </div>
             </div>
         `
 
         document.body.appendChild(root)
+        document.body.appendChild(pause)
 
         this.dom = {
             root,
+            pause,
             score:           root.querySelector('[data-score]'),
             missionCard:     root.querySelector('[data-mission-card]'),
             missionTitle:    root.querySelector('[data-mission-title]'),
@@ -96,25 +103,30 @@ export default class UI
             missionProgress: root.querySelector('[data-mission-progress]'),
             breezeFill:      root.querySelector('[data-breeze-fill]'),
             soundMode:       root.querySelector('[data-sound-mode]'),
-            pauseSoundMode:  root.querySelector('[data-pause-sound-mode]'),
+            pauseSoundMode:  pause.querySelector('[data-pause-sound-mode]'),
             zenLine:         root.querySelector('[data-zen-line]'),
             toast:           root.querySelector('[data-toast]'),
-            pauseOverlay:    root.querySelector('[data-pause-overlay]'),
+            pauseOverlay:    pause,
         }
 
-        // Sound buttons
-        root.querySelectorAll('[data-sound]').forEach(btn =>
+        // Sound buttons (HUD + pause panel)
+        const handleSoundButtons = (container) =>
         {
-            btn.addEventListener('click', () =>
+            container.querySelectorAll('[data-sound]').forEach(btn =>
             {
-                const mode = btn.getAttribute('data-sound')
-                this.state.setSoundMode(mode)
+                btn.addEventListener('click', () =>
+                {
+                    const mode = btn.getAttribute('data-sound')
+                    this.state.setSoundMode(mode)
+                })
             })
-        })
+        }
+        handleSoundButtons(root)
+        handleSoundButtons(pause)
 
-        root.querySelector('[data-pause-resume]').addEventListener('click', () => { this.state.paused = false })
-        root.querySelector('[data-pause-zen]').addEventListener('click',    () => { this.state.zenMode = !this.state.zenMode })
-        root.querySelector('[data-pause-hud]').addEventListener('click',    () => { this.state.hudHidden = !this.state.hudHidden })
+        pause.querySelector('[data-pause-resume]').addEventListener('click', () => { this.state.paused = false })
+        pause.querySelector('[data-pause-zen]').addEventListener('click',    () => { this.state.zenMode = !this.state.zenMode })
+        pause.querySelector('[data-pause-hud]').addEventListener('click',    () => { this.state.hudHidden = !this.state.hudHidden })
     }
 
     _setupAudio()
@@ -220,13 +232,18 @@ export default class UI
         this.dom.missionCard.style.visibility = (s.zenMode || hideAll) ? 'hidden' : 'visible'
         this.dom.zenLine.style.display = s.zenMode ? 'block' : 'none'
 
-        // Active sound button styling
-        this.dom.root.querySelectorAll('[data-sound]').forEach(btn =>
+        // Active sound button styling (both HUD and pause panel)
+        const updateActive = (container) =>
         {
-            const mode = btn.getAttribute('data-sound')
-            const active = (mode === 'mute' && s.muted) || (mode === s.soundMode && !s.muted)
-            btn.classList.toggle('is-active', active)
-        })
+            container.querySelectorAll('[data-sound]').forEach(btn =>
+            {
+                const mode = btn.getAttribute('data-sound')
+                const active = (mode === 'mute' && s.muted) || (mode === s.soundMode && !s.muted)
+                btn.classList.toggle('is-active', active)
+            })
+        }
+        updateActive(this.dom.root)
+        updateActive(this.dom.pause)
 
         // Toast
         if(s.lastToast && !s.zenMode)
