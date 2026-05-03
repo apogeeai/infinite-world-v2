@@ -64,6 +64,22 @@ export default class UI
             </div>
             <div class="hud-hint">Press H to hide • Z zen • M mute • Esc pause</div>
             <div class="hud-toast" data-toast></div>
+            <div class="hud-summary" data-summary>
+                <div class="hud-summary-panel">
+                    <div class="hud-summary-eyebrow">Break complete</div>
+                    <div class="hud-summary-title">The meadow feels lighter.</div>
+                    <div class="hud-summary-score">
+                        <div class="hud-label">Final Score</div>
+                        <div class="hud-summary-score-value" data-summary-score>0</div>
+                    </div>
+                    <ul class="hud-summary-missions" data-summary-missions></ul>
+                    <div class="hud-summary-breath">Take a slow breath in… and gently out.</div>
+                    <div class="hud-summary-actions">
+                        <button data-summary-zen>Keep drifting (Zen)</button>
+                        <button data-summary-restart>Begin new break</button>
+                    </div>
+                </div>
+            </div>
         `
 
         // Pause overlay lives OUTSIDE the HUD root so it remains visible even when the HUD is hidden
@@ -114,8 +130,26 @@ export default class UI
             pauseSoundMode:  pause.querySelector('[data-pause-sound-mode]'),
             zenLine:         root.querySelector('[data-zen-line]'),
             toast:           root.querySelector('[data-toast]'),
+            summary:         root.querySelector('[data-summary]'),
+            summaryScore:    root.querySelector('[data-summary-score]'),
+            summaryMissions: root.querySelector('[data-summary-missions]'),
+            summaryZen:      root.querySelector('[data-summary-zen]'),
+            summaryRestart:  root.querySelector('[data-summary-restart]'),
             pauseOverlay:    pause,
         }
+
+        this.dom.summaryZen.addEventListener('click', () =>
+        {
+            this.state.zenMode = true
+            this._summaryDismissed = true
+        })
+        this.dom.summaryRestart.addEventListener('click', () =>
+        {
+            this.state.resetMissions()
+            this._summaryDismissed = false
+        })
+        this._summaryDismissed = false
+        this._summaryVisible = false
 
         // Sound buttons (HUD + pause panel)
         const handleSoundButtons = (container) =>
@@ -273,6 +307,19 @@ export default class UI
 
         // Pause overlay
         this.dom.pauseOverlay.style.display = s.paused ? 'flex' : 'none'
+
+        // End-of-session summary card
+        if(!s.allMissionsDone) this._summaryDismissed = false
+        const showSummary = s.allMissionsDone && !this._summaryDismissed && !s.hudHidden
+        if(showSummary && !this._summaryVisible)
+        {
+            this.dom.summaryScore.textContent = Math.floor(s.score).toString()
+            this.dom.summaryMissions.innerHTML = s.missions.map(m =>
+                `<li><span class="hud-summary-check">✓</span> ${m.title} <span class="hud-summary-reward">+${m.reward}</span></li>`
+            ).join('')
+        }
+        this._summaryVisible = showSummary
+        this.dom.summary.classList.toggle('is-visible', showSummary)
 
         // Audio
         this._updateAudio()

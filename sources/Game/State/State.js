@@ -101,6 +101,20 @@ export default class State
         ]
     }
 
+    resetMissions()
+    {
+        this.score = 0
+        this.flowTimer = 0
+        this.currentMissionIndex = 0
+        this.allMissionsDone = false
+        this.lastToast = null
+        for(const m of this.missions)
+        {
+            m.progress = 0
+            m.complete = false
+        }
+    }
+
     setSoundMode(mode)
     {
         if(mode === 'mute')
