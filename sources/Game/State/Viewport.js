@@ -59,7 +59,8 @@ export default class Viewport
         
         this.pointerLock.activate = () =>
         {
-            this.domElement.requestPointerLock()
+            const el = this.domElement || this.game.domElement || document.body
+            if(el && el.requestPointerLock) el.requestPointerLock()
         }
 
         this.pointerLock.deactivate = () =>
