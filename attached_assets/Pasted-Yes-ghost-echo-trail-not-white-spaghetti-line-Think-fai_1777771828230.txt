@@ -1,0 +1,116 @@
+Yes — **ghost echo trail**, not white spaghetti line 😄
+Think: faint translucent “afterimages” of the breeze shape that fade + shrink behind it.
+
+## Remove white line trail
+
+```js
+scene.remove(ribbonLine)
+ribbonLine.geometry.dispose()
+ribbonLine.material.dispose()
+```
+
+## Replace with soft echo trail
+
+```js
+const echoes = []
+
+function createEchoTrail() {
+  for (let i = 0; i < 12; i++) {
+    const echo = new THREE.Sprite(echoMaterial.clone())
+
+    echo.scale.set(2.2, 2.2, 1)
+    echo.material.opacity = 0
+    echo.userData.life = 0
+    echo.userData.maxLife = 0.7
+    echo.userData.active = false
+
+    scene.add(echo)
+    echoes.push(echo)
+  }
+}
+```
+
+## Echo material
+
+```js
+const echoMaterial = new THREE.SpriteMaterial({
+  map: softBreezeTexture, // soft blurred oval / swirl PNG
+  color: "#DFFFFA",
+  transparent: true,
+  opacity: 0,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending
+})
+```
+
+## Spawn echo behind movement
+
+```js
+let echoTimer = 0
+
+function updateEchoTrail(delta) {
+  echoTimer += delta
+
+  if (breeze.speed > 0.2 && echoTimer > 0.06) {
+    spawnEcho()
+    echoTimer = 0
+  }
+
+  for (const echo of echoes) {
+    if (!echo.userData.active) continue
+
+    echo.userData.life += delta
+
+    const t = echo.userData.life / echo.userData.maxLife
+
+    echo.material.opacity = (1 - t) * 0.28
+    echo.scale.setScalar(2.2 + t * 1.4)
+
+    echo.position.y += delta * 0.15
+
+    if (t >= 1) {
+      echo.userData.active = false
+      echo.material.opacity = 0
+    }
+  }
+}
+```
+
+## Echo placement
+
+```js
+function spawnEcho() {
+  const echo = echoes.find(e => !e.userData.active)
+  if (!echo) return
+
+  const behind = breeze.velocity.clone().normalize().multiplyScalar(-0.8)
+
+  echo.position.copy(breeze.position).add(behind)
+  echo.position.y += 0.35
+
+  echo.material.opacity = 0.25
+  echo.scale.setScalar(2.1)
+
+  echo.userData.life = 0
+  echo.userData.active = true
+}
+```
+
+## Better breeze look
+
+```txt
+Main breeze:
+- almost invisible center
+- no hard outline
+- small leaves orbiting
+- soft echo puffs behind it
+- grass shows the real movement
+```
+
+## TL;DR 🌬️✨
+
+* Remove white line trail
+* Add soft translucent echo sprites
+* Echoes spawn behind player
+* Echoes fade + grow + float upward
+* Keep leaves + grass deformation — that’s the magic

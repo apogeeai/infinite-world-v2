@@ -43,10 +43,10 @@ export default class Player
 
         // Tunables
         this.hoverHeight = 1.6
-        this.ribbonCount = 4
-        this.ribbonLength = 28
+        this.echoCount = 14
         this.wispCount = 8
         this.leafCount = 18
+        this._echoTimer = 0
 
         // Smoothed velocity for nicer ribbon orientation
         this._smoothedVel = new THREE.Vector3()
@@ -54,7 +54,7 @@ export default class Player
         this.softTexture = makeSoftTexture()
 
         this.setGroup()
-        this.setRibbons()
+        this.setEchoes()
         this.setWisps()
         this.setLeaves()
         this.setDebug()
@@ -67,44 +67,32 @@ export default class Player
         this.scene.add(this.worldGroup)
     }
 
-    setRibbons()
+    setEchoes()
     {
-        // Multiple thin curved lines that share the same trail-of-positions
-        this.trailPositions = []
-        for(let i = 0; i < this.ribbonLength; i++)
-            this.trailPositions.push(new THREE.Vector3())
-
-        this.ribbons = []
-        for(let r = 0; r < this.ribbonCount; r++)
+        // Soft translucent "afterimage" puffs spawned behind the breeze
+        this.echoes = []
+        for(let i = 0; i < this.echoCount; i++)
         {
-            const verts = new Float32Array(this.ribbonLength * 3)
-            const colors = new Float32Array(this.ribbonLength * 3)
-            const geom = new THREE.BufferGeometry()
-            geom.setAttribute('position', new THREE.BufferAttribute(verts, 3))
-            geom.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-            const mat = new THREE.LineBasicMaterial({
-                vertexColors: true,
+            const mat = new THREE.SpriteMaterial({
+                map: this.softTexture,
+                color: new THREE.Color(PALETTE.ribbon),
                 transparent: true,
                 opacity: 0.0,
                 depthWrite: false,
                 blending: THREE.AdditiveBlending
             })
-            const line = new THREE.Line(geom, mat)
-            line.frustumCulled = false
-            this.worldGroup.add(line)
-
-            this.ribbons.push({
-                line,
-                geom,
+            const sprite = new THREE.Sprite(mat)
+            sprite.scale.set(2.2, 2.2, 1)
+            sprite.visible = false
+            this.worldGroup.add(sprite)
+            this.echoes.push({
+                sprite,
                 mat,
-                seed: Math.random() * 100,
-                phase: r * (Math.PI * 2 / this.ribbonCount),
-                amplitude: 0.4 + Math.random() * 0.4,
-                heightOffset: 0.6 + r * 0.25
+                active: false,
+                life: 0,
+                maxLife: 0.7
             })
         }
-
-        this._ribbonColor = new THREE.Color(PALETTE.ribbon)
     }
 
     setWisps()
@@ -192,33 +180,42 @@ export default class Player
         this._smoothedVel.z += (vz - this._smoothedVel.z) * 0.2
         const speed = Math.hypot(this._smoothedVel.x, this._smoothedVel.z)
 
-        // ----- Ribbon trail -----
-        for(let i = this.trailPositions.length - 1; i > 0; i--)
-            this.trailPositions[i].copy(this.trailPositions[i - 1])
-        this.trailPositions[0].set(px, breezeY, pz)
-
-        for(let r = 0; r < this.ribbons.length; r++)
+        // ----- Echo trail (soft afterimage puffs behind breeze) -----
+        this._echoTimer += delta
+        if(speed > 0.2 && this._echoTimer > 0.06)
         {
-            const ribbon = this.ribbons[r]
-            const verts = ribbon.geom.attributes.position.array
-            const cols = ribbon.geom.attributes.color.array
-            for(let i = 0; i < this.ribbonLength; i++)
+            const echo = this.echoes.find(e => !e.active)
+            if(echo)
             {
-                const p = this.trailPositions[i]
-                const fade = 1 - i / this.ribbonLength
-                const t = time * 4.0 + i * 0.5 + ribbon.phase + ribbon.seed
-                verts[i * 3 + 0] = p.x + Math.sin(t * 1.2) * ribbon.amplitude * fade
-                verts[i * 3 + 1] = p.y + ribbon.heightOffset + Math.sin(t * 0.8) * 0.4 * fade
-                verts[i * 3 + 2] = p.z + Math.cos(t) * ribbon.amplitude * fade
-
-                cols[i * 3 + 0] = this._ribbonColor.r * fade
-                cols[i * 3 + 1] = this._ribbonColor.g * fade
-                cols[i * 3 + 2] = this._ribbonColor.b * fade
+                const speedInv = 1.0 / Math.max(speed, 0.0001)
+                const bx = -this._smoothedVel.x * speedInv * 0.8
+                const bz = -this._smoothedVel.z * speedInv * 0.8
+                echo.sprite.position.set(px + bx, breezeY + 0.35, pz + bz)
+                echo.mat.opacity = 0.25
+                echo.sprite.scale.setScalar(2.1)
+                echo.sprite.visible = true
+                echo.life = 0
+                echo.active = true
             }
-            ribbon.geom.attributes.position.needsUpdate = true
-            ribbon.geom.attributes.color.needsUpdate = true
-            // Stronger when moving — almost invisible at rest
-            ribbon.mat.opacity = Math.min(0.45, 0.05 + speed * 0.04)
+            this._echoTimer = 0
+        }
+
+        for(let i = 0; i < this.echoes.length; i++)
+        {
+            const e = this.echoes[i]
+            if(!e.active) continue
+            e.life += delta
+            const t = e.life / e.maxLife
+            if(t >= 1)
+            {
+                e.active = false
+                e.mat.opacity = 0
+                e.sprite.visible = false
+                continue
+            }
+            e.mat.opacity = (1 - t) * 0.28
+            e.sprite.scale.setScalar(2.2 + t * 1.4)
+            e.sprite.position.y += delta * 0.15
         }
 
         // ----- Wisps -----
