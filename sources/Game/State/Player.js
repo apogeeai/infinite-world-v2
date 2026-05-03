@@ -53,17 +53,17 @@ export default class Player
         const back = this.controls.keys.down.backward
         const left = this.controls.keys.down.strafeLeft
         const right = this.controls.keys.down.strafeRight
-        const anyMove = fwd || back || left || right
+        const anyKey = fwd || back || left || right
         const cameraOK = this.camera.mode !== Camera.MODE_FLY
 
-        // Direction comes from the mouse if it has moved; otherwise keyboard chooses it.
-        // Speed only happens when W (forward) or S (backward) is held.
-        if(!paused && cameraOK && anyMove)
+        if(!paused && cameraOK)
         {
-            const useMouse = this.controls.pointer.hasMoved && !this.controls.pointer.down && !this.state.viewport.pointerLock.active
+            // ----- Mouse alone drives the breeze (no click required) -----
+            // Cursor offset from screen center sets BOTH direction and speed.
+            const pointerOK = this.controls.pointer.hasMoved && !this.state.viewport.pointerLock.active
+            let usedMouse = false
 
-            // ----- Mouse steers, keyboard accelerates -----
-            if(useMouse && (fwd || back))
+            if(pointerOK && !anyKey)
             {
                 const vp = this.state.viewport
                 const vw = vp.width || window.innerWidth
@@ -71,21 +71,24 @@ export default class Player
                 const nx = (this.controls.pointer.position.x - vw * 0.5) / (vw * 0.5)
                 const ny = (this.controls.pointer.position.y - vh * 0.5) / (vh * 0.5)
                 const len = Math.hypot(nx, ny)
-                const dead = 0.04
+                const dead = 0.10  // small "rest zone" in the middle so you can stop
 
                 if(len > dead)
                 {
-                    // Cursor up = forward (away from camera), right = strafe right
+                    const trim = Math.min(1, (len - dead) / (0.55 - dead))
+                    // Holding the mouse button gives a speed boost (your "click forwards")
+                    const baseSpeed = this.controls.pointer.down ? this.inputBoostSpeed : this.inputSpeed
+                    const moveSpeed = baseSpeed * trim
+                    // Cursor up = forward (away from camera); right = strafe right
                     this.rotation = this.camera.thirdPerson.theta + Math.atan2(-nx, -ny)
-                    if(back) this.rotation += Math.PI
-
-                    const moveSpeed = this.controls.keys.down.boost ? this.inputBoostSpeed : this.inputSpeed
                     targetVx = -Math.sin(this.rotation) * moveSpeed
                     targetVz = -Math.cos(this.rotation) * moveSpeed
+                    usedMouse = true
                 }
             }
-            // ----- Pure keyboard fallback (no mouse yet, or strafe-only press) -----
-            else
+
+            // ----- Keyboard fallback (still works for anyone using WASD) -----
+            if(!usedMouse && anyKey)
             {
                 this.rotation = this.camera.thirdPerson.theta
 

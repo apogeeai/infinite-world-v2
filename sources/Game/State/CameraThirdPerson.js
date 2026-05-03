@@ -38,8 +38,8 @@ export default class CameraThirdPerson
         if(!this.active)
             return
 
-        // Phi and theta
-        if(this.controls.pointer.down || this.viewport.pointerLock.active)
+        // Phi and theta — only rotate camera when pointer is locked (mouse otherwise steers the breeze)
+        if(this.viewport.pointerLock.active)
         {
             const normalisedPointer = this.viewport.normalise(this.controls.pointer.delta)
             this.phi -= normalisedPointer.y * 2
