@@ -62,8 +62,12 @@ export default class UI
                     </div>
                 </div>
             </div>
-            <div class="hud-hint">Press H to hide • Z zen • M mute • Esc pause</div>
+            <div class="hud-hint">H hide • Z zen • M mute • L photo • N mood • Esc pause</div>
             <div class="hud-toast" data-toast></div>
+            <div class="hud-haiku" data-haiku></div>
+            <div class="hud-landmark" data-landmark></div>
+            <div class="hud-melody" data-melody></div>
+            <div class="hud-rain" data-rain>soft rain</div>
             <div class="hud-summary" data-summary>
                 <div class="hud-summary-panel">
                     <div class="hud-summary-eyebrow">Break complete</div>
@@ -103,13 +107,37 @@ export default class UI
                         <button data-sound="mute">Mute</button>
                     </div>
                 </div>
+                <div class="hud-pause-section">
+                    <div class="hud-label">Mood <span class="hud-sound-mode" data-pause-mood>deep</span></div>
+                    <div class="hud-sound-buttons">
+                        <button data-mood="deep">Deep Night</button>
+                        <button data-mood="dreamy">Dreamy</button>
+                        <button data-mood="quiet">Quiet</button>
+                    </div>
+                </div>
                 <div class="hud-pause-controls">
                     <strong>Controls</strong><br>
                     WASD move • Space/E up • Q down • Ctrl boost<br>
-                    H hide HUD • Z zen • M mute • Esc pause
+                    H hide • Z zen • M mute • L photo • N mood • Esc pause
                 </div>
             </div>
         `
+
+        // Photo-mode overlay (sits above everything)
+        const photo = document.createElement('div')
+        photo.className = 'hud-photo'
+        photo.setAttribute('data-photo-overlay', '')
+        photo.innerHTML = `
+            <div class="hud-photo-bar hud-photo-bar-top"></div>
+            <div class="hud-photo-bar hud-photo-bar-bottom">
+                <div class="hud-photo-actions">
+                    <button data-photo-save>Save photo</button>
+                    <button data-photo-exit>Exit (L)</button>
+                </div>
+                <div class="hud-photo-hint">Photo Mode — the world is still. Move your camera to frame a moment.</div>
+            </div>
+        `
+        document.body.appendChild(photo)
 
         document.body.appendChild(root)
         document.body.appendChild(pause)
@@ -117,6 +145,12 @@ export default class UI
         this.dom = {
             root,
             pause,
+            photo,
+            haiku:           root.querySelector('[data-haiku]'),
+            landmark:        root.querySelector('[data-landmark]'),
+            melody:          root.querySelector('[data-melody]'),
+            rain:            root.querySelector('[data-rain]'),
+            pauseMood:       pause.querySelector('[data-pause-mood]'),
             score:           root.querySelector('[data-score]'),
             level:           root.querySelector('[data-level]'),
             levelXp:         root.querySelector('[data-level-xp]'),
@@ -169,6 +203,41 @@ export default class UI
         pause.querySelector('[data-pause-resume]').addEventListener('click', () => { this.state.paused = false })
         pause.querySelector('[data-pause-zen]').addEventListener('click',    () => { this.state.zenMode = !this.state.zenMode })
         pause.querySelector('[data-pause-hud]').addEventListener('click',    () => { this.state.hudHidden = !this.state.hudHidden })
+
+        pause.querySelectorAll('[data-mood]').forEach(btn =>
+        {
+            btn.addEventListener('click', () =>
+            {
+                this.state.moodPreset = btn.getAttribute('data-mood')
+                this.state.lastToast = { kind: 'mood', text: `Mood: ${this.state.moodPreset}`, age: 0, life: 2.5 }
+            })
+        })
+
+        // Photo mode buttons
+        photo.querySelector('[data-photo-exit]').addEventListener('click', () => { this.state.togglePhotoMode() })
+        photo.querySelector('[data-photo-save]').addEventListener('click', () => { this._capturePhoto() })
+    }
+
+    _capturePhoto()
+    {
+        try
+        {
+            const canvas = document.querySelector('canvas')
+            if(!canvas) return
+            const url = canvas.toDataURL('image/png')
+            const a = document.createElement('a')
+            const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+            a.href = url
+            a.download = `cozy-meadow-${stamp}.png`
+            document.body.appendChild(a)
+            a.click()
+            a.remove()
+            this.state.lastToast = { kind: 'photo', text: '✦ Photo saved ✦', age: 0, life: 2 }
+        }
+        catch(e)
+        {
+            this.state.lastToast = { kind: 'photo', text: 'Could not save photo', age: 0, life: 2 }
+        }
     }
 
     _setupAudio()
@@ -316,8 +385,52 @@ export default class UI
             this.dom.toast.style.display = 'none'
         }
 
-        // Pause overlay
-        this.dom.pauseOverlay.style.display = s.paused ? 'flex' : 'none'
+        // Pause overlay (hidden in photo mode — photo overlay takes over)
+        this.dom.pauseOverlay.style.display = (s.paused && !s.photoMode) ? 'flex' : 'none'
+
+        // Photo mode overlay
+        this.dom.photo.classList.toggle('is-active', !!s.photoMode)
+        this.dom.root.classList.toggle('is-photo', !!s.photoMode)
+
+        // Mood label in pause panel
+        if(this.dom.pauseMood) this.dom.pauseMood.textContent = s.moodPreset
+
+        // Active mood button highlight
+        this.dom.pause.querySelectorAll('[data-mood]').forEach(btn =>
+        {
+            btn.classList.toggle('is-active', btn.getAttribute('data-mood') === s.moodPreset)
+        })
+
+        // Haiku
+        if(s.activeHaiku && !s.zenMode && !s.photoMode)
+        {
+            const t = s.activeHaiku.age / s.activeHaiku.life
+            const opacity = Math.sin(Math.min(1, t * 2.0) * Math.PI * 0.5) * (1 - Math.max(0, t - 0.7) / 0.3)
+            this.dom.haiku.innerHTML = s.activeHaiku.lines.map(l => `<div>${l}</div>`).join('')
+            this.dom.haiku.style.opacity = Math.max(0, opacity).toFixed(2)
+            this.dom.haiku.style.display = 'block'
+        }
+        else this.dom.haiku.style.display = 'none'
+
+        // Landmark label
+        if(s.activeLandmark && !s.photoMode)
+        {
+            this.dom.landmark.textContent = s.activeLandmark.name
+            this.dom.landmark.style.opacity = (s.activeLandmark.fade * 0.85).toFixed(2)
+            this.dom.landmark.style.display = 'block'
+        }
+        else this.dom.landmark.style.display = 'none'
+
+        // Melody count
+        if(s.melodyNotes > 0 && !s.photoMode && !hideAll)
+        {
+            this.dom.melody.textContent = '♪ '.repeat(Math.min(8, s.melodyNotes)) + (s.melodyNotes > 8 ? `+${s.melodyNotes - 8}` : '')
+            this.dom.melody.style.display = 'block'
+        }
+        else this.dom.melody.style.display = 'none'
+
+        // Rain indicator
+        this.dom.rain.style.display = (s.raining && !s.photoMode) ? 'block' : 'none'
 
         // End-of-session summary card
         if(!s.allMissionsDone) this._summaryDismissed = false

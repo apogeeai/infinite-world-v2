@@ -39,6 +39,16 @@ export default class State
         this.lastToast = null
         this.missionsCompletedTotal = 0
 
+        // Ambience / whimsy state
+        this.dailySeed = this._computeDailySeed()
+        this.moodPreset = 'deep' // 'dreamy' | 'quiet' | 'deep'
+        this.photoMode = false
+        this.activeHaiku = null
+        this.activeLandmark = null
+        this.melodyNotes = 0
+        this.raining = false
+        this.wish = null
+
         this.missions = this._buildMissions(1)
 
         this.time = new Time()
@@ -59,7 +69,46 @@ export default class State
         e.on('hudToggleDown',  () => { this.hudHidden = !this.hudHidden })
         e.on('zenToggleDown',  () => { this.zenMode = !this.zenMode })
         e.on('muteToggleDown', () => { this.muted = !this.muted })
-        e.on('pauseDown',      () => { this.paused = !this.paused })
+        e.on('pauseDown',      () =>
+        {
+            // Esc always exits photo mode first; otherwise toggle pause normally
+            if(this.photoMode) this.togglePhotoMode()
+            else this.paused = !this.paused
+        })
+        e.on('photoModeDown',  () => { this.togglePhotoMode() })
+        e.on('moodCycleDown',  () => { this.cycleMood() })
+    }
+
+    _computeDailySeed()
+    {
+        const d = new Date()
+        return ((d.getFullYear() * 10000) + ((d.getMonth() + 1) * 100) + d.getDate()) >>> 0
+    }
+
+    cycleMood()
+    {
+        const order = ['deep', 'dreamy', 'quiet']
+        const idx = order.indexOf(this.moodPreset)
+        this.moodPreset = order[(idx + 1) % order.length]
+        this.lastToast = { kind: 'mood', text: `Mood: ${this.moodPreset}`, age: 0, life: 2.5 }
+    }
+
+    togglePhotoMode()
+    {
+        if(!this.photoMode)
+        {
+            // Entering photo mode — freeze the world, but remember prior pause state
+            this._prevPaused = this.paused
+            this.photoMode = true
+            this.paused = true
+        }
+        else
+        {
+            // Exiting — restore whatever pause state the user had before
+            this.photoMode = false
+            this.paused = !!this._prevPaused
+            this._prevPaused = false
+        }
     }
 
     // ---------- Levels ----------

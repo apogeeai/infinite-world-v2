@@ -48,6 +48,8 @@ export default class Controls
             { codes: [ 'KeyM' ],                                                  name: 'muteToggle' },
             { codes: [ 'Escape' ],                                                name: 'pause' },
             { codes: [ 'KeyT' ],                                                  name: 'timeOfDay' },
+            { codes: [ 'KeyL' ],                                                  name: 'photoMode' },
+            { codes: [ 'KeyN' ],                                                  name: 'moodCycle' },
         ]
 
         // Down keys

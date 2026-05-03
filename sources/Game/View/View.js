@@ -8,6 +8,7 @@ import Sky from './Sky.js'
 import Terrains from './Terrains.js'
 import Water from './Water.js'
 import MissionObjects from './MissionObjects.js'
+import Ambience from './Ambience.js'
 
 import * as THREE from 'three'
 
@@ -39,6 +40,7 @@ export default class View
         this.player = new Player()
         this.grass = new Grass()
         this.missionObjects = new MissionObjects()
+        this.ambience = new Ambience()
     }
 
     resize()
@@ -58,6 +60,7 @@ export default class View
         this.player.update()
         this.grass.update()
         this.missionObjects.update()
+        this.ambience.update()
         this.camera.update()
         this.renderer.update()
     }

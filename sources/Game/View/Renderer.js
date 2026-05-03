@@ -30,7 +30,8 @@ export default class Renderer
         // Renderer
         this.instance = new THREE.WebGLRenderer({
             alpha: false,
-            antialias: true
+            antialias: true,
+            preserveDrawingBuffer: true
         })
         
         this.instance.sortObjects = false
