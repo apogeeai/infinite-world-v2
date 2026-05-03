@@ -24,9 +24,14 @@ export default class UI
         root.className = 'hud'
         root.innerHTML = `
             <div class="hud-top-left">
-                <div class="hud-card">
+                <div class="hud-card hud-stats">
                     <div class="hud-label">Score</div>
                     <div class="hud-score" data-score>0</div>
+                    <div class="hud-level-row">
+                        <span class="hud-level-badge" data-level>Lv 1</span>
+                        <span class="hud-level-xp" data-level-xp>0 / 500</span>
+                    </div>
+                    <div class="hud-progress hud-level-bar"><div class="hud-progress-fill" data-level-fill></div></div>
                 </div>
             </div>
             <div class="hud-top-right">
@@ -97,6 +102,9 @@ export default class UI
             root,
             pause,
             score:           root.querySelector('[data-score]'),
+            level:           root.querySelector('[data-level]'),
+            levelXp:         root.querySelector('[data-level-xp]'),
+            levelFill:       root.querySelector('[data-level-fill]'),
             missionCard:     root.querySelector('[data-mission-card]'),
             missionTitle:    root.querySelector('[data-mission-title]'),
             missionFill:     root.querySelector('[data-mission-fill]'),
@@ -194,8 +202,12 @@ export default class UI
         const s = this.state
         const player = s.player
 
-        // Score
+        // Score + Level
         this.dom.score.textContent = Math.floor(s.score).toString()
+        const li = s.levelInfo()
+        this.dom.level.textContent = `Lv ${li.level}`
+        this.dom.levelXp.textContent = `${Math.floor(s.score - li.current)} / ${li.next - li.current}`
+        this.dom.levelFill.style.width = (li.progress * 100).toFixed(1) + '%'
 
         // Mission
         const mission = s.currentMission()

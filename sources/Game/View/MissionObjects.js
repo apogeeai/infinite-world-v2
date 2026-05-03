@@ -3,7 +3,40 @@ import * as THREE from 'three'
 import View from '@/View/View.js'
 import State from '@/State/State.js'
 
-const FLOWER_COLORS = ['#FF6FB7', '#FFD24A', '#FFFFFF', '#FF8855', '#C77BFF']
+// Dandelion palette
+const STEM_COLOR = 0x4d7a3a
+const LEAF_COLOR = 0x3a6e2e
+const BUD_COLOR  = 0xf6dd55
+const FLUFF_COLOR = 0xffffff
+
+// Build a shared puff geometry: N spokes radiating from origin to a unit-sphere point.
+// Each spoke is a line segment (origin -> tip) — drawn as LineSegments.
+function buildPuffSpokes(count = 28)
+{
+    const positions = new Float32Array(count * 2 * 3)
+    const tips = new Float32Array(count * 3)
+    for(let i = 0; i < count; i++)
+    {
+        // Distribute on sphere with golden-spiral
+        const y = 1 - (i / (count - 1)) * 2
+        const r = Math.sqrt(1 - y * y)
+        const t = i * 2.39996
+        const x = Math.cos(t) * r
+        const z = Math.sin(t) * r
+        const i6 = i * 6
+        // origin
+        positions[i6 + 0] = 0; positions[i6 + 1] = 0; positions[i6 + 2] = 0
+        // tip
+        positions[i6 + 3] = x; positions[i6 + 4] = y; positions[i6 + 5] = z
+        const i3 = i * 3
+        tips[i3 + 0] = x; tips[i3 + 1] = y; tips[i3 + 2] = z
+    }
+    const lineGeo = new THREE.BufferGeometry()
+    lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+    const tipGeo = new THREE.BufferGeometry()
+    tipGeo.setAttribute('position', new THREE.Float32BufferAttribute(tips, 3))
+    return { lineGeo, tipGeo }
+}
 
 function makeSparkleTexture()
 {
@@ -35,6 +68,19 @@ export default class MissionObjects
         this.recycleRadius = 35
 
         this.sparkleTex = makeSparkleTexture()
+
+        // Shared geometries/materials for dandelion puffs (cheap to instance)
+        const puffParts = buildPuffSpokes(28)
+        this._puffLineGeo = puffParts.lineGeo
+        this._puffTipGeo  = puffParts.tipGeo
+        this._puffLineMat = new THREE.LineBasicMaterial({
+            color: FLUFF_COLOR, transparent: true, opacity: 0.85, depthWrite: false
+        })
+        this._puffTipMat  = new THREE.PointsMaterial({
+            color: FLUFF_COLOR, size: 0.07, sizeAttenuation: true,
+            map: this.sparkleTex, transparent: true, opacity: 0.95,
+            depthWrite: false, blending: THREE.AdditiveBlending
+        })
 
         this._setSeedPuffs()
         this._setFlowers()
@@ -85,29 +131,70 @@ export default class MissionObjects
 
     _setFlowers()
     {
+        // Detailed dandelions: stem + base leaves + closed bud, replaced with a
+        // fluffy seed-head puff when the breeze "wakes" them.
         this.flowers = []
-        const count = 16
-        const stemGeo = new THREE.CylinderGeometry(0.04, 0.06, 0.5, 6)
-        const headGeo = new THREE.SphereGeometry(0.18, 10, 10)
+        const count = 14
+        const stemGeo = new THREE.CylinderGeometry(0.025, 0.045, 0.95, 6)
+        const stemMat = new THREE.MeshBasicMaterial({ color: STEM_COLOR })
+        const leafGeo = new THREE.PlaneGeometry(0.18, 0.45)
+        const leafMat = new THREE.MeshBasicMaterial({ color: LEAF_COLOR, side: THREE.DoubleSide })
+        const budGeo  = new THREE.SphereGeometry(0.10, 10, 8)
+        const budMat  = new THREE.MeshBasicMaterial({ color: BUD_COLOR })
+        const calyxGeo = new THREE.ConeGeometry(0.10, 0.16, 8)
+        const calyxMat = new THREE.MeshBasicMaterial({ color: STEM_COLOR })
+
         for(let i = 0; i < count; i++)
         {
-            const stem = new THREE.Mesh(
-                stemGeo,
-                new THREE.MeshBasicMaterial({ color: 0x2c8a3a })
-            )
-            const head = new THREE.Mesh(
-                headGeo,
-                new THREE.MeshBasicMaterial({ color: FLOWER_COLORS[i % FLOWER_COLORS.length] })
-            )
-            head.position.y = 0.32
             const flower = new THREE.Group()
+
+            // Stem
+            const stem = new THREE.Mesh(stemGeo, stemMat)
+            stem.position.y = 0.475
             flower.add(stem)
-            flower.add(head)
-            flower.scale.setScalar(0.6)
+
+            // 3 jagged base leaves (planes, slightly tilted)
+            for(let l = 0; l < 3; l++)
+            {
+                const leaf = new THREE.Mesh(leafGeo, leafMat)
+                const ang = (l / 3) * Math.PI * 2
+                leaf.position.set(Math.cos(ang) * 0.10, 0.10, Math.sin(ang) * 0.10)
+                leaf.rotation.set(-Math.PI / 3.2, ang, 0)
+                flower.add(leaf)
+            }
+
+            // Calyx (green cup that holds the bud/puff)
+            const calyx = new THREE.Mesh(calyxGeo, calyxMat)
+            calyx.position.y = 0.96
+            calyx.rotation.x = Math.PI
+            flower.add(calyx)
+
+            // Closed yellow bud
+            const bud = new THREE.Mesh(budGeo, budMat)
+            bud.position.y = 1.05
+            bud.scale.set(1, 0.7, 1)
+            flower.add(bud)
+
+            // Fluffy puff (lines + tip points), hidden until bloom
+            const puff = new THREE.Group()
+            puff.position.y = 1.07
+            puff.visible = false
+            const puffSpokes = new THREE.LineSegments(this._puffLineGeo, this._puffLineMat)
+            const puffTips   = new THREE.Points(this._puffTipGeo, this._puffTipMat)
+            puff.add(puffSpokes)
+            puff.add(puffTips)
+            // Center sphere at puff core
+            const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff7c2 })
+            const core = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), coreMat)
+            puff.add(core)
+            flower.add(puff)
+
+            flower.scale.setScalar(0.85)
             this.group.add(flower)
+
             this.flowers.push({
                 group: flower,
-                head,
+                bud, puff,
                 bloomed: false,
                 spawned: false,
                 bloomT: 0
@@ -163,10 +250,12 @@ export default class MissionObjects
         else if(item.group)
         {
             item.group.position.set(x, y, z)
+            item.group.rotation.y = Math.random() * Math.PI * 2
             item.bloomed = false
             item.bloomT = 0
-            item.group.scale.setScalar(0.6)
-            item.head.material.color.set(FLOWER_COLORS[Math.floor(Math.random() * FLOWER_COLORS.length)])
+            item.group.scale.setScalar(0.85)
+            if(item.bud) item.bud.visible = true
+            if(item.puff) { item.puff.visible = false; item.puff.scale.setScalar(0.001) }
         }
         item.spawned = true
     }
@@ -241,6 +330,8 @@ export default class MissionObjects
             if(!flower.bloomed && dist < 4)
             {
                 flower.bloomed = true
+                if(flower.bud) flower.bud.visible = false
+                if(flower.puff) flower.puff.visible = true
                 this.state.addMissionProgress('flowers', 1)
                 this.state.addScore(15)
             }
@@ -248,15 +339,24 @@ export default class MissionObjects
             if(flower.bloomed && flower.bloomT < 1)
             {
                 flower.bloomT = Math.min(1, flower.bloomT + delta * 2.0)
-                const s = 0.6 + flower.bloomT * 0.9
-                flower.group.scale.setScalar(s)
+                if(flower.puff)
+                {
+                    // Pop the puff open with an elastic-ish ease
+                    const t = flower.bloomT
+                    const ease = 1 - Math.pow(1 - t, 3)
+                    flower.puff.scale.setScalar(0.18 + ease * 0.32)
+                }
             }
 
-            // Gentle sway in breeze
+            // Gentle sway in breeze (whole stem)
             if(dist < 6)
-                flower.group.rotation.z = Math.sin(this.state.time.elapsed * 2 + flower.group.position.x) * 0.18 * (1 - dist / 6)
+                flower.group.rotation.z = Math.sin(this.state.time.elapsed * 2 + flower.group.position.x) * 0.14 * (1 - dist / 6)
             else
                 flower.group.rotation.z *= 0.95
+
+            // Bloomed puff slowly rotates so the spokes catch light
+            if(flower.bloomed && flower.puff)
+                flower.puff.rotation.y += delta * 0.3
 
             if(dist > this.recycleRadius)
                 flower.spawned = false

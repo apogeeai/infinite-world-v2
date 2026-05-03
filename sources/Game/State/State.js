@@ -27,6 +27,7 @@ export default class State
 
         // Cozy game state — created BEFORE subsystems so Player.update can read them safely
         this.score = 0
+        this.level = 1
         this.zenMode = false
         this.hudHidden = false
         this.paused = false
@@ -36,13 +37,9 @@ export default class State
         this.currentMissionIndex = 0
         this.flowTimer = 0
         this.lastToast = null
+        this.missionsCompletedTotal = 0
 
-        this.missions = [
-            { id: 'seed_puffs', title: 'Blow away 10 seed puffs', progress: 0, target: 10, reward: 100, complete: false },
-            { id: 'flowers',    title: 'Wake up 5 flowers',       progress: 0, target: 5,  reward: 150, complete: false },
-            { id: 'sparkle',    title: 'Make the meadow sparkle', progress: 0, target: 100, reward: 200, complete: false },
-        ]
-        this.allMissionsDone = false
+        this.missions = this._buildMissions(1)
 
         this.time = new Time()
         this.controls = new Controls()
@@ -65,9 +62,43 @@ export default class State
         e.on('pauseDown',      () => { this.paused = !this.paused })
     }
 
+    // ---------- Levels ----------
+    // Level N requires xpForLevel(N) total score. Curve: 500, 1200, 2100, 3200, ...
+    xpForLevel(n)
+    {
+        if(n <= 1) return 0
+        return 500 * (n - 1) + 100 * (n - 1) * (n - 2)
+    }
+
+    levelInfo()
+    {
+        const lvl = this.level
+        const cur = this.xpForLevel(lvl)
+        const next = this.xpForLevel(lvl + 1)
+        const pct = (this.score - cur) / Math.max(1, (next - cur))
+        return { level: lvl, current: cur, next, progress: Math.max(0, Math.min(1, pct)) }
+    }
+
     addScore(amount)
     {
         this.score += amount
+        // Level-ups
+        while(this.score >= this.xpForLevel(this.level + 1))
+        {
+            this.level += 1
+            this.lastToast = { kind: 'levelup', text: `Level ${this.level}! ✦`, age: 0, life: 4.0 }
+        }
+    }
+
+    _buildMissions(cycle)
+    {
+        // Each cycle scales targets and rewards a little so progression feels meaningful
+        const k = cycle
+        return [
+            { id: 'seed_puffs', title: `Blow away ${10 * k} seed puffs`, progress: 0, target: 10 * k, reward: 100 * k, complete: false },
+            { id: 'flowers',    title: `Wake up ${5 * k} dandelions`,    progress: 0, target: 5  * k, reward: 150 * k, complete: false },
+            { id: 'sparkle',    title: 'Make the meadow sparkle',        progress: 0, target: 100 * k, reward: 200 * k, complete: false },
+        ]
     }
 
     setSoundMode(mode)
@@ -94,20 +125,23 @@ export default class State
         if(mission.progress >= mission.target)
         {
             mission.complete = true
-            this.score += mission.reward
-            this.lastToast = { kind: 'mission', text: `${mission.title} ✓`, age: 0, life: 3.5 }
+            this.missionsCompletedTotal += 1
+            this.addScore(mission.reward)
+            this.lastToast = { kind: 'mission', text: `${mission.title} ✓  +${mission.reward}`, age: 0, life: 3.5 }
             this._advanceMission()
         }
     }
 
     _advanceMission()
     {
-        // Find next incomplete mission
         const nextIdx = this.missions.findIndex(m => !m.complete)
         if(nextIdx === -1)
         {
-            this.allMissionsDone = true
-            this.lastToast = { kind: 'finale', text: 'The meadow feels lighter.', age: 0, life: 5.0 }
+            // All missions complete — celebrate, then start a harder cycle
+            const cycle = Math.floor(this.missionsCompletedTotal / 3) + 1
+            this.lastToast = { kind: 'finale', text: 'The meadow feels lighter — new missions ahead.', age: 0, life: 5.0 }
+            this.missions = this._buildMissions(cycle)
+            this.currentMissionIndex = 0
             return
         }
         this.currentMissionIndex = nextIdx

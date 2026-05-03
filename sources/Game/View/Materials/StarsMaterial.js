@@ -9,12 +9,16 @@ export default function StarsMaterial()
         uniforms:
         {
             uSunPosition: { value: new THREE.Vector3() },
-            uSize: { value: 0.01 },
-            uBrightness: { value: 0.5 },
-            uHeightFragments: { value: null }
+            uSize: { value: 0.012 },
+            uBrightness: { value: 0.6 },
+            uHeightFragments: { value: null },
+            uTime: { value: 0 }
         },
         vertexShader: vertexShader,
-        fragmentShader: fragmentShader
+        fragmentShader: fragmentShader,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
     })
 
     return material

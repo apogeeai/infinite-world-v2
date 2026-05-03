@@ -129,9 +129,12 @@ export default class Sky
         this.moon = {}
         this.moon.distance = this.outerDistance - 60
 
-        const geometry = new THREE.CircleGeometry(0.018 * this.moon.distance, 32)
+        // Detailed moon texture: warm cream disc with shaded craters and a soft glow halo
+        const tex = this._makeMoonTexture()
+        const size = 0.045 * this.moon.distance
+        const geometry = new THREE.PlaneGeometry(size, size)
         const material = new THREE.MeshBasicMaterial({
-            color: new THREE.Color('#E8F0FF'),
+            map: tex,
             transparent: true,
             opacity: 0,
             depthWrite: false
@@ -139,12 +142,115 @@ export default class Sky
         this.moon.mesh = new THREE.Mesh(geometry, material)
         this.moon.material = material
         this.group.add(this.moon.mesh)
+
+        // Soft halo behind the moon
+        const haloTex = this._makeMoonHaloTexture()
+        const haloMat = new THREE.MeshBasicMaterial({
+            map: haloTex,
+            transparent: true,
+            opacity: 0,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+        })
+        this.moon.halo = new THREE.Mesh(new THREE.PlaneGeometry(size * 2.4, size * 2.4), haloMat)
+        this.moon.haloMaterial = haloMat
+        this.group.add(this.moon.halo)
+    }
+
+    _makeMoonTexture()
+    {
+        const size = 256
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = size
+        const ctx = canvas.getContext('2d')
+        const cx = size / 2, cy = size / 2, r = size / 2 - 4
+
+        // Base disc with soft directional shading
+        const base = ctx.createRadialGradient(cx - r * 0.25, cy - r * 0.25, r * 0.15, cx, cy, r)
+        base.addColorStop(0, '#fffaea')
+        base.addColorStop(0.55, '#f1e9cf')
+        base.addColorStop(0.85, '#c8bfa3')
+        base.addColorStop(1, '#928a72')
+        ctx.fillStyle = base
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill()
+
+        // Subtle maria (darker plains)
+        ctx.save()
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip()
+        const maria = [
+            [0.05, -0.25, 0.55, 'rgba(120,114,96,0.18)'],
+            [-0.30, 0.20, 0.40, 'rgba(120,114,96,0.16)'],
+            [0.35,  0.30, 0.30, 'rgba(120,114,96,0.14)'],
+        ]
+        for(const [mx, my, ms, col] of maria)
+        {
+            const px = cx + mx * r, py = cy + my * r, mr = ms * r
+            const g = ctx.createRadialGradient(px, py, mr * 0.1, px, py, mr)
+            g.addColorStop(0, col)
+            g.addColorStop(1, 'rgba(0,0,0,0)')
+            ctx.fillStyle = g
+            ctx.beginPath(); ctx.arc(px, py, mr, 0, Math.PI * 2); ctx.fill()
+        }
+
+        // Craters
+        const craters = [
+            [-0.40, -0.45, 0.09], [ 0.30, -0.55, 0.06], [ 0.55, -0.10, 0.07],
+            [ 0.10, -0.05, 0.05], [-0.55,  0.10, 0.10], [-0.20,  0.50, 0.08],
+            [ 0.40,  0.45, 0.07], [ 0.62,  0.20, 0.05], [-0.10, -0.30, 0.04],
+            [-0.30, -0.10, 0.035],[ 0.05,  0.30, 0.045],[-0.45,  0.40, 0.05],
+            [ 0.20,  0.05, 0.03], [ 0.55, -0.40, 0.04], [-0.10,  0.10, 0.03],
+            [ 0.45, -0.25, 0.035],[-0.50, -0.20, 0.04], [ 0.00,  0.55, 0.05],
+        ]
+        for(const [x, y, sz] of craters)
+        {
+            const px = cx + x * r, py = cy + y * r, cr = sz * r
+            // Shadow side
+            const shadow = ctx.createRadialGradient(px + cr * 0.25, py + cr * 0.25, cr * 0.05, px, py, cr)
+            shadow.addColorStop(0, 'rgba(60,55,45,0.55)')
+            shadow.addColorStop(0.7, 'rgba(70,64,52,0.30)')
+            shadow.addColorStop(1, 'rgba(0,0,0,0)')
+            ctx.fillStyle = shadow
+            ctx.beginPath(); ctx.arc(px, py, cr, 0, Math.PI * 2); ctx.fill()
+            // Highlight rim
+            const rim = ctx.createRadialGradient(px - cr * 0.35, py - cr * 0.35, cr * 0.1, px - cr * 0.35, py - cr * 0.35, cr * 0.6)
+            rim.addColorStop(0, 'rgba(255,250,230,0.45)')
+            rim.addColorStop(1, 'rgba(255,250,230,0)')
+            ctx.fillStyle = rim
+            ctx.beginPath(); ctx.arc(px, py, cr, 0, Math.PI * 2); ctx.fill()
+        }
+        ctx.restore()
+
+        // Soft outer terminator darkening
+        const term = ctx.createRadialGradient(cx, cy, r * 0.6, cx, cy, r)
+        term.addColorStop(0, 'rgba(0,0,0,0)')
+        term.addColorStop(1, 'rgba(0,0,0,0.30)')
+        ctx.fillStyle = term
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill()
+
+        const t = new THREE.CanvasTexture(canvas)
+        t.anisotropy = 4
+        return t
+    }
+
+    _makeMoonHaloTexture()
+    {
+        const size = 256
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = size
+        const ctx = canvas.getContext('2d')
+        const grad = ctx.createRadialGradient(size / 2, size / 2, size * 0.12, size / 2, size / 2, size / 2)
+        grad.addColorStop(0, 'rgba(220,230,255,0.55)')
+        grad.addColorStop(0.4, 'rgba(180,200,255,0.18)')
+        grad.addColorStop(1, 'rgba(180,200,255,0)')
+        ctx.fillStyle = grad
+        ctx.fillRect(0, 0, size, size)
+        return new THREE.CanvasTexture(canvas)
     }
 
     setStars()
     {
         this.stars = {}
-        this.stars.count = 1000
+        this.stars.count = 3500
         this.stars.distance = this.outerDistance
 
         this.stars.update = () =>
@@ -152,27 +258,43 @@ export default class Sky
             const positionArray = new Float32Array(this.stars.count * 3)
             const sizeArray = new Float32Array(this.stars.count)
             const colorArray = new Float32Array(this.stars.count * 3)
+            const twinkleArray = new Float32Array(this.stars.count * 2)
 
+            const tmpColor = new THREE.Color()
             for(let i = 0; i < this.stars.count; i++)
             {
                 const iStride3 = i * 3
-                const position = new THREE.Vector3()
-                position.setFromSphericalCoords(this.stars.distance, Math.acos(Math.random()), 2 * Math.PI * Math.random())
-                positionArray[iStride3]     = position.x
-                positionArray[iStride3 + 1] = position.y
-                positionArray[iStride3 + 2] = position.z
-                sizeArray[i] = Math.pow(Math.random() * 0.9, 10) + 0.1
-                const color = new THREE.Color()
-                color.setHSL(Math.random(), 1, 0.5 + Math.random() * 0.5)
-                colorArray[iStride3]     = color.r
-                colorArray[iStride3 + 1] = color.g
-                colorArray[iStride3 + 2] = color.b
+                const iStride2 = i * 2
+                // Bias upper hemisphere a bit for richer overhead density
+                const phi = Math.acos(1 - Math.random() * 1.6)
+                const theta = 2 * Math.PI * Math.random()
+                const sinPhi = Math.sin(phi)
+                positionArray[iStride3]     = this.stars.distance * sinPhi * Math.cos(theta)
+                positionArray[iStride3 + 1] = this.stars.distance * Math.cos(phi)
+                positionArray[iStride3 + 2] = this.stars.distance * sinPhi * Math.sin(theta)
+
+                // Mostly small + a few big bright ones
+                const r = Math.random()
+                sizeArray[i] = (r < 0.92) ? (0.25 + Math.random() * 0.6) : (1.4 + Math.random() * 1.8)
+
+                // Mostly white-blue, occasional warm
+                const warm = Math.random() < 0.18
+                const hue = warm ? (0.05 + Math.random() * 0.05) : (0.55 + Math.random() * 0.10)
+                tmpColor.setHSL(hue, warm ? 0.7 : 0.35, 0.8 + Math.random() * 0.2)
+                colorArray[iStride3]     = tmpColor.r
+                colorArray[iStride3 + 1] = tmpColor.g
+                colorArray[iStride3 + 2] = tmpColor.b
+
+                // Per-star twinkle phase + frequency
+                twinkleArray[iStride2]     = Math.random() * Math.PI * 2
+                twinkleArray[iStride2 + 1] = 0.6 + Math.random() * 2.2
             }
 
             const geometry = new THREE.BufferGeometry()
             geometry.setAttribute('position', new THREE.Float32BufferAttribute(positionArray, 3))
             geometry.setAttribute('aSize', new THREE.Float32BufferAttribute(sizeArray, 1))
             geometry.setAttribute('aColor', new THREE.Float32BufferAttribute(colorArray, 3))
+            geometry.setAttribute('aTwinkle', new THREE.Float32BufferAttribute(twinkleArray, 2))
 
             if(this.stars.geometry)
             {
@@ -194,47 +316,53 @@ export default class Sky
 
     setShootingStar()
     {
-        // Single reusable streak — pooled
-        this.shootingStar = {
-            timer: 8 + Math.random() * 12,
-            active: false,
-            life: 0,
-            maxLife: 1.4,
-            from: new THREE.Vector3(),
-            to: new THREE.Vector3()
+        // Pool of reusable streaks for an active night sky
+        const POOL = 4
+        this.shootingStars = []
+        this._shootingStarTimer = 2 + Math.random() * 3
+        for(let i = 0; i < POOL; i++)
+        {
+            const geometry = new THREE.BufferGeometry()
+            const positions = new Float32Array(2 * 3)
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+            const material = new THREE.LineBasicMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending,
+                linewidth: 2
+            })
+            const line = new THREE.Line(geometry, material)
+            line.frustumCulled = false
+            line.visible = false
+            this.group.add(line)
+            this.shootingStars.push({
+                line, material, geometry,
+                active: false, life: 0,
+                maxLife: 1.0 + Math.random() * 0.9,
+                from: new THREE.Vector3(),
+                to: new THREE.Vector3()
+            })
         }
-
-        const geometry = new THREE.BufferGeometry()
-        const positions = new Float32Array(2 * 3)
-        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-        const material = new THREE.LineBasicMaterial({
-            color: 0xffffff,
-            transparent: true,
-            opacity: 0,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending
-        })
-        this.shootingStar.line = new THREE.Line(geometry, material)
-        this.shootingStar.line.frustumCulled = false
-        this.shootingStar.material = material
-        this.shootingStar.geometry = geometry
-        this.shootingStar.line.visible = false
-        this.group.add(this.shootingStar.line)
     }
 
     _spawnShootingStar(nightAmount)
     {
         if(nightAmount < 0.15) return
+        const slot = this.shootingStars.find(s => !s.active)
+        if(!slot) return
         const r = this.outerDistance * 0.9
         const theta = Math.random() * Math.PI * 2
-        const phi = Math.PI * (0.15 + Math.random() * 0.35) // upper hemisphere
-        this.shootingStar.from.setFromSphericalCoords(r, phi, theta)
-        const theta2 = theta + (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.5)
-        const phi2 = phi + 0.25 + Math.random() * 0.25
-        this.shootingStar.to.setFromSphericalCoords(r, phi2, theta2)
-        this.shootingStar.active = true
-        this.shootingStar.life = 0
-        this.shootingStar.line.visible = true
+        const phi = Math.PI * (0.10 + Math.random() * 0.40)
+        slot.from.setFromSphericalCoords(r, phi, theta)
+        const theta2 = theta + (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.55)
+        const phi2 = phi + 0.20 + Math.random() * 0.30
+        slot.to.setFromSphericalCoords(r, phi2, theta2)
+        slot.active = true
+        slot.life = 0
+        slot.maxLife = 0.9 + Math.random() * 0.8
+        slot.line.visible = true
     }
 
     setDebug()
@@ -297,53 +425,58 @@ export default class Sky
 
         // Moon — opposite the sun, only visible when the moon would actually be above the horizon
         const mY = -sunState.position.y
-        this.moon.mesh.position.set(
-            -sunState.position.x * this.moon.distance,
-             mY * this.moon.distance,
-            -sunState.position.z * this.moon.distance
-        )
+        const mx = -sunState.position.x * this.moon.distance
+        const my =  mY * this.moon.distance
+        const mz = -sunState.position.z * this.moon.distance
+        this.moon.mesh.position.set(mx, my, mz)
         this.moon.mesh.lookAt(
+            playerState.position.current[0],
+            playerState.position.current[1],
+            playerState.position.current[2]
+        )
+        this.moon.halo.position.set(mx, my, mz)
+        this.moon.halo.lookAt(
             playerState.position.current[0],
             playerState.position.current[1],
             playerState.position.current[2]
         )
         // Fade out when moon dips under the horizon
         const moonAbove = Math.max(0, Math.min(1, mY * 4))
-        this.moon.material.opacity = nightAmount * 0.95 * moonAbove
+        this.moon.material.opacity = nightAmount * 1.0 * moonAbove
+        this.moon.haloMaterial.opacity = nightAmount * 0.55 * moonAbove
 
         // Stars
         this.stars.material.uniforms.uSunPosition.value.set(sunState.position.x, sunState.position.y, sunState.position.z)
         this.stars.material.uniforms.uHeightFragments.value = this.viewport.height * this.viewport.clampedPixelRatio
-        this.stars.material.uniforms.uBrightness.value = (this.stars.baseBrightness ?? 0.5) * (0.1 + nightAmount * 1.0)
+        this.stars.material.uniforms.uBrightness.value = (this.stars.baseBrightness ?? 0.6) * (0.2 + nightAmount * 1.0)
+        this.stars.material.uniforms.uTime.value = this.state.time.elapsed
 
-        // Shooting stars
-        this.shootingStar.timer -= delta
-        if(this.shootingStar.timer <= 0 && !this.shootingStar.active)
+        // Shooting stars — frequent during always-night
+        this._shootingStarTimer -= delta
+        if(this._shootingStarTimer <= 0)
         {
             this._spawnShootingStar(nightAmount)
-            this.shootingStar.timer = 20 + Math.random() * 25
+            this._shootingStarTimer = 1.8 + Math.random() * 4.5
         }
-        if(this.shootingStar.active)
+        for(const slot of this.shootingStars)
         {
-            this.shootingStar.life += delta
-            const t = this.shootingStar.life / this.shootingStar.maxLife
+            if(!slot.active) continue
+            slot.life += delta
+            const t = slot.life / slot.maxLife
             if(t >= 1)
             {
-                this.shootingStar.active = false
-                this.shootingStar.line.visible = false
-                this.shootingStar.material.opacity = 0
+                slot.active = false
+                slot.line.visible = false
+                slot.material.opacity = 0
+                continue
             }
-            else
-            {
-                const head = this._tmpHead.copy(this.shootingStar.from).lerp(this.shootingStar.to, t)
-                const tail = this._tmpTail.copy(this.shootingStar.from).lerp(this.shootingStar.to, Math.max(0, t - 0.18))
-                const positions = this.shootingStar.geometry.attributes.position.array
-                positions[0] = tail.x; positions[1] = tail.y; positions[2] = tail.z
-                positions[3] = head.x; positions[4] = head.y; positions[5] = head.z
-                this.shootingStar.geometry.attributes.position.needsUpdate = true
-                // Bright early, fade later
-                this.shootingStar.material.opacity = Math.sin(t * Math.PI) * Math.min(1, nightAmount * 1.2)
-            }
+            const head = this._tmpHead.copy(slot.from).lerp(slot.to, t)
+            const tail = this._tmpTail.copy(slot.from).lerp(slot.to, Math.max(0, t - 0.18))
+            const positions = slot.geometry.attributes.position.array
+            positions[0] = tail.x; positions[1] = tail.y; positions[2] = tail.z
+            positions[3] = head.x; positions[4] = head.y; positions[5] = head.z
+            slot.geometry.attributes.position.needsUpdate = true
+            slot.material.opacity = Math.sin(t * Math.PI) * Math.min(1, nightAmount * 1.2)
         }
 
         // Render in render target
