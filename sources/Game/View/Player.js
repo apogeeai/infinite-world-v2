@@ -4,12 +4,30 @@ import Game from '@/Game.js'
 import View from '@/View/View.js'
 import Debug from '@/Debug/Debug.js'
 import State from '@/State/State.js'
-import PlayerMaterial from './Materials/PlayerMaterial.js'
 
 const PALETTE = {
-    breezeCore: '#B9F8FF',
-    breezeTrail: '#DFFFFA',
-    sparkle: '#FFFFFF'
+    ribbon: '#DDFEFF',
+    wisp: '#E9FFFF',
+    leaf: '#9CFF6A',
+    pollen: '#FFFBC2'
+}
+
+// Procedurally generate a soft circular sprite texture (no external assets)
+function makeSoftTexture()
+{
+    const size = 64
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = size
+    const ctx = canvas.getContext('2d')
+    const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
+    grad.addColorStop(0, 'rgba(255,255,255,1)')
+    grad.addColorStop(0.4, 'rgba(255,255,255,0.5)')
+    grad.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, size, size)
+    const tex = new THREE.CanvasTexture(canvas)
+    tex.needsUpdate = true
+    return tex
 }
 
 export default class Player
@@ -23,214 +41,235 @@ export default class Player
 
         this.scene = this.view.scene
 
-        this.hoverHeight = 2.4
-        this.radius = 0.9
-        this.trailLength = 45
-        this.sparkleCount = 50
+        // Tunables
+        this.hoverHeight = 1.6
+        this.ribbonCount = 4
+        this.ribbonLength = 28
+        this.wispCount = 8
+        this.leafCount = 18
+
+        // Smoothed velocity for nicer ribbon orientation
+        this._smoothedVel = new THREE.Vector3()
+
+        this.softTexture = makeSoftTexture()
 
         this.setGroup()
-        this.setSpirit()
-        this.setSparkles()
-        this.setTrail()
+        this.setRibbons()
+        this.setWisps()
+        this.setLeaves()
         this.setDebug()
     }
 
     setGroup()
     {
-        // Local group follows player
-        this.group = new THREE.Group()
-        this.scene.add(this.group)
-        // World-space container for the trail (so it doesn't follow rotation)
+        // Most things live in world space (so the trail doesn't follow body rotation)
         this.worldGroup = new THREE.Group()
         this.scene.add(this.worldGroup)
     }
 
-    setSpirit()
+    setRibbons()
     {
-        // Transparent cyan swirl
-        this.spirit = new THREE.Mesh(
-            new THREE.SphereGeometry(this.radius, 24, 16),
-            new PlayerMaterial()
-        )
-        this.spirit.material.uniforms.uColor.value = new THREE.Color(PALETTE.breezeCore)
-        this.spirit.position.y = this.hoverHeight
-        this.group.add(this.spirit)
-    }
-
-    setSparkles()
-    {
-        // Tiny twinkling sparkles around the breeze
-        const positions = new Float32Array(this.sparkleCount * 3)
-        const seeds = new Float32Array(this.sparkleCount)
-        const lives = new Float32Array(this.sparkleCount)
-        for(let i = 0; i < this.sparkleCount; i++)
-        {
-            positions[i * 3 + 1] = this.hoverHeight
-            seeds[i] = Math.random() * 100
-            lives[i] = Math.random()
-        }
-        this.sparkleGeometry = new THREE.BufferGeometry()
-        this.sparkleGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-        this.sparkleGeometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1))
-        this._sparkleLives = lives
-
-        this.sparkleMaterial = new THREE.PointsMaterial({
-            color: new THREE.Color(PALETTE.sparkle),
-            size: 0.18,
-            transparent: true,
-            opacity: 0.95,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending,
-            sizeAttenuation: true
-        })
-        this.sparkles = new THREE.Points(this.sparkleGeometry, this.sparkleMaterial)
-        this.group.add(this.sparkles)
-    }
-
-    setTrail()
-    {
-        // White sparkle trail = a Line through recent positions
+        // Multiple thin curved lines that share the same trail-of-positions
         this.trailPositions = []
-        for(let i = 0; i < this.trailLength; i++)
+        for(let i = 0; i < this.ribbonLength; i++)
             this.trailPositions.push(new THREE.Vector3())
 
-        const verts = new Float32Array(this.trailLength * 3)
-        const colors = new Float32Array(this.trailLength * 3)
-        this.trailGeometry = new THREE.BufferGeometry()
-        this.trailGeometry.setAttribute('position', new THREE.BufferAttribute(verts, 3))
-        this.trailGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+        this.ribbons = []
+        for(let r = 0; r < this.ribbonCount; r++)
+        {
+            const verts = new Float32Array(this.ribbonLength * 3)
+            const colors = new Float32Array(this.ribbonLength * 3)
+            const geom = new THREE.BufferGeometry()
+            geom.setAttribute('position', new THREE.BufferAttribute(verts, 3))
+            geom.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+            const mat = new THREE.LineBasicMaterial({
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.0,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            })
+            const line = new THREE.Line(geom, mat)
+            line.frustumCulled = false
+            this.worldGroup.add(line)
 
-        this.trailMaterial = new THREE.LineBasicMaterial({
-            vertexColors: true,
-            transparent: true,
-            opacity: 0.6,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending,
-            linewidth: 2
-        })
-        this.trail = new THREE.Line(this.trailGeometry, this.trailMaterial)
-        this.trail.frustumCulled = false
-        this.worldGroup.add(this.trail)
+            this.ribbons.push({
+                line,
+                geom,
+                mat,
+                seed: Math.random() * 100,
+                phase: r * (Math.PI * 2 / this.ribbonCount),
+                amplitude: 0.4 + Math.random() * 0.4,
+                heightOffset: 0.6 + r * 0.25
+            })
+        }
 
-        // Trailing sparkle dots that ride the path
-        const tcount = this.trailLength
-        const tPos = new Float32Array(tcount * 3)
-        const tCol = new Float32Array(tcount * 3)
-        this.trailDotGeometry = new THREE.BufferGeometry()
-        this.trailDotGeometry.setAttribute('position', new THREE.BufferAttribute(tPos, 3))
-        this.trailDotGeometry.setAttribute('color', new THREE.BufferAttribute(tCol, 3))
-        this.trailDotMaterial = new THREE.PointsMaterial({
-            vertexColors: true,
-            size: 0.16,
-            transparent: true,
-            opacity: 0.85,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending,
-            sizeAttenuation: true
-        })
-        this.trailDots = new THREE.Points(this.trailDotGeometry, this.trailDotMaterial)
-        this.trailDots.frustumCulled = false
-        this.worldGroup.add(this.trailDots)
+        this._ribbonColor = new THREE.Color(PALETTE.ribbon)
+    }
 
-        this._trailColor = new THREE.Color(PALETTE.breezeTrail)
-        this._sparkleColor = new THREE.Color(PALETTE.sparkle)
+    setWisps()
+    {
+        // Soft sprite "wisps" of wind that swirl around the breeze position
+        this.wisps = []
+        for(let i = 0; i < this.wispCount; i++)
+        {
+            const mat = new THREE.SpriteMaterial({
+                map: this.softTexture,
+                color: new THREE.Color(PALETTE.wisp),
+                transparent: true,
+                opacity: 0.0,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            })
+            const sprite = new THREE.Sprite(mat)
+            sprite.scale.setScalar(0.6 + Math.random() * 0.6)
+            this.worldGroup.add(sprite)
+            this.wisps.push({
+                sprite,
+                mat,
+                seed: Math.random() * 100,
+                age: Math.random(),
+                life: 1.4 + Math.random() * 1.0,
+                orbitRadius: 0.6 + Math.random() * 1.2
+            })
+        }
+    }
+
+    setLeaves()
+    {
+        // Tiny leaf/pollen quads that get caught in the wake
+        this.leaves = []
+        const leafGeo = new THREE.PlaneGeometry(0.18, 0.26)
+
+        for(let i = 0; i < this.leafCount; i++)
+        {
+            const isPollen = Math.random() < 0.45
+            const colorHex = isPollen ? PALETTE.pollen : PALETTE.leaf
+            const mat = new THREE.MeshBasicMaterial({
+                color: new THREE.Color(colorHex),
+                transparent: true,
+                opacity: 0.0,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            })
+            const mesh = new THREE.Mesh(isPollen ? new THREE.PlaneGeometry(0.08, 0.08) : leafGeo, mat)
+            this.worldGroup.add(mesh)
+            this.leaves.push({
+                mesh,
+                mat,
+                seed: Math.random() * 100,
+                spin: (Math.random() - 0.5) * 6,
+                position: new THREE.Vector3(),
+                lifetime: 0.0
+            })
+        }
     }
 
     setDebug()
     {
         if(!this.debug.active)
             return
-
         const playerFolder = this.debug.ui.getFolder('view/player')
-        playerFolder.addColor(this.spirit.material.uniforms.uColor, 'value')
+        playerFolder.add(this, 'hoverHeight').min(0).max(5).step(0.1)
     }
 
 
     update()
     {
         const playerState = this.state.player
-        const sunState = this.state.sun
         const time = this.state.time.elapsed
-        const delta = this.state.time.delta
+        const delta = Math.min(this.state.time.delta, 0.1)
         const px = playerState.position.current[0]
         const py = playerState.position.current[1]
         const pz = playerState.position.current[2]
 
-        this.group.position.set(px, py, pz)
-        this.group.rotation.y = playerState.rotation
+        const breezeY = py + this.hoverHeight
 
-        // Spirit core
-        this.spirit.material.uniforms.uTime.value = time
-        this.spirit.material.uniforms.uSunPosition.value.set(sunState.position.x, sunState.position.y, sunState.position.z)
-        this.spirit.material.uniforms.uVelocity.value.set(
-            playerState.position.delta[0],
-            playerState.position.delta[1],
-            playerState.position.delta[2]
-        )
-        const sway = Math.min(playerState.speed * 4.0, 0.6)
-        this.spirit.position.y = this.hoverHeight + Math.sin(time * 1.6) * 0.18
-        this.spirit.rotation.y = time * 0.7
-        this.spirit.scale.setScalar(1.0 + Math.sin(time * 2.2) * 0.05 + sway * 0.15)
+        // Smoothed velocity
+        const vx = playerState.position.delta[0] / Math.max(delta, 0.0001)
+        const vz = playerState.position.delta[2] / Math.max(delta, 0.0001)
+        this._smoothedVel.x += (vx - this._smoothedVel.x) * 0.2
+        this._smoothedVel.z += (vz - this._smoothedVel.z) * 0.2
+        const speed = Math.hypot(this._smoothedVel.x, this._smoothedVel.z)
 
-        // Sparkles — swirling, twinkling, occasionally re-spawning around the breeze
-        const spPos = this.sparkleGeometry.attributes.position.array
-        const spSeeds = this.sparkleGeometry.attributes.aSeed.array
-        for(let i = 0; i < this.sparkleCount; i++)
-        {
-            this._sparkleLives[i] += delta * (0.6 + (spSeeds[i] % 1.0) * 0.8)
-            if(this._sparkleLives[i] > 1.0) this._sparkleLives[i] = 0
-            const s = spSeeds[i]
-            const t = time * 1.2 + s
-            const swirl = Math.sin(t * 3.0 + s) * 0.6
-            spPos[i * 3 + 0] = swirl + Math.cos(t) * 0.4
-            spPos[i * 3 + 1] = this.hoverHeight + Math.sin(t * 2.0) * 0.45
-            spPos[i * 3 + 2] = Math.cos(t * 1.5 + s) * 0.6
-        }
-        this.sparkleGeometry.attributes.position.needsUpdate = true
-
-        // ----- Trail -----
+        // ----- Ribbon trail -----
         for(let i = this.trailPositions.length - 1; i > 0; i--)
             this.trailPositions[i].copy(this.trailPositions[i - 1])
-        this.trailPositions[0].set(px, py + this.hoverHeight + Math.sin(time * 1.6) * 0.18, pz)
+        this.trailPositions[0].set(px, breezeY, pz)
 
-        const verts = this.trailGeometry.attributes.position.array
-        const cols = this.trailGeometry.attributes.color.array
-        const dotPos = this.trailDotGeometry.attributes.position.array
-        const dotCol = this.trailDotGeometry.attributes.color.array
-        for(let i = 0; i < this.trailPositions.length; i++)
+        for(let r = 0; r < this.ribbons.length; r++)
         {
-            const p = this.trailPositions[i]
-            const ageT = i / (this.trailPositions.length - 1)
-            const fade = 1.0 - ageT
+            const ribbon = this.ribbons[r]
+            const verts = ribbon.geom.attributes.position.array
+            const cols = ribbon.geom.attributes.color.array
+            for(let i = 0; i < this.ribbonLength; i++)
+            {
+                const p = this.trailPositions[i]
+                const fade = 1 - i / this.ribbonLength
+                const t = time * 4.0 + i * 0.5 + ribbon.phase + ribbon.seed
+                verts[i * 3 + 0] = p.x + Math.sin(t * 1.2) * ribbon.amplitude * fade
+                verts[i * 3 + 1] = p.y + ribbon.heightOffset + Math.sin(t * 0.8) * 0.4 * fade
+                verts[i * 3 + 2] = p.z + Math.cos(t) * ribbon.amplitude * fade
 
-            // Slight wiggle so the trail feels airy
-            const wiggle = Math.sin(time * 3.0 + i * 0.5) * 0.08
-
-            verts[i * 3 + 0] = p.x
-            verts[i * 3 + 1] = p.y + wiggle
-            verts[i * 3 + 2] = p.z
-
-            // Colors fade from sparkle white -> trail aqua
-            const r = this._sparkleColor.r * fade + this._trailColor.r * ageT * fade
-            const g = this._sparkleColor.g * fade + this._trailColor.g * ageT * fade
-            const b = this._sparkleColor.b * fade + this._trailColor.b * ageT * fade
-            cols[i * 3 + 0] = r
-            cols[i * 3 + 1] = g
-            cols[i * 3 + 2] = b
-
-            // Trail dots — small offset perpendicular to drift, twinkly
-            const wobble = Math.sin(time * 4.0 + i * 0.7) * 0.18 * fade
-            dotPos[i * 3 + 0] = p.x + wobble
-            dotPos[i * 3 + 1] = p.y + Math.cos(time * 3.5 + i * 0.6) * 0.12
-            dotPos[i * 3 + 2] = p.z + Math.cos(time * 4.0 + i * 0.7) * 0.18 * fade
-            const tw = 0.5 + 0.5 * Math.sin(time * 6.0 + i)
-            dotCol[i * 3 + 0] = fade * tw
-            dotCol[i * 3 + 1] = fade * tw
-            dotCol[i * 3 + 2] = fade * tw
+                cols[i * 3 + 0] = this._ribbonColor.r * fade
+                cols[i * 3 + 1] = this._ribbonColor.g * fade
+                cols[i * 3 + 2] = this._ribbonColor.b * fade
+            }
+            ribbon.geom.attributes.position.needsUpdate = true
+            ribbon.geom.attributes.color.needsUpdate = true
+            // Stronger when moving — almost invisible at rest
+            ribbon.mat.opacity = Math.min(0.45, 0.05 + speed * 0.04)
         }
-        this.trailGeometry.attributes.position.needsUpdate = true
-        this.trailGeometry.attributes.color.needsUpdate = true
-        this.trailDotGeometry.attributes.position.needsUpdate = true
-        this.trailDotGeometry.attributes.color.needsUpdate = true
+
+        // ----- Wisps -----
+        for(let i = 0; i < this.wisps.length; i++)
+        {
+            const w = this.wisps[i]
+            w.age += delta
+            const t = w.age / w.life
+            if(t >= 1.0)
+            {
+                w.age = 0
+                w.life = 1.2 + Math.random() * 1.0
+                w.orbitRadius = 0.6 + Math.random() * 1.2
+            }
+            const swirl = Math.sin(t * Math.PI * 4 + w.seed)
+            w.sprite.position.set(
+                px + swirl * w.orbitRadius,
+                breezeY + 0.3 + Math.sin(time * 3 + w.seed) * 0.4,
+                pz + Math.cos(t * 6 + w.seed) * w.orbitRadius
+            )
+            const fade = (1 - t)
+            w.sprite.scale.setScalar(fade * 1.0 + 0.2)
+            w.mat.opacity = fade * (0.15 + Math.min(speed, 4.0) * 0.04)
+        }
+
+        // ----- Leaves / pollen -----
+        for(let i = 0; i < this.leaves.length; i++)
+        {
+            const l = this.leaves[i]
+            l.lifetime += delta
+            // Drift opposite to velocity (caught in the wake)
+            l.position.x += -this._smoothedVel.x * 0.03 * delta * 30
+            l.position.z += -this._smoothedVel.z * 0.03 * delta * 30
+            // Flutter
+            l.position.x += Math.sin(time * 4 + l.seed) * 0.03
+            l.position.y += (Math.sin(time * 2.5 + l.seed) * 0.05 - 0.02) * delta * 30
+            l.mesh.position.set(l.position.x + px, l.position.y + breezeY, l.position.z + pz)
+            l.mesh.rotation.z += delta * l.spin
+            l.mesh.rotation.x = Math.sin(time + l.seed) * 0.6
+            l.mat.opacity *= 0.985
+
+            // Reset when faded or too far
+            const distSq = l.position.x * l.position.x + l.position.y * l.position.y + l.position.z * l.position.z
+            if(l.mat.opacity < 0.04 || distSq > 36)
+            {
+                const angle = Math.random() * Math.PI * 2
+                const r = 0.3 + Math.random() * 1.2
+                l.position.set(Math.cos(angle) * r, Math.random() * 1.0 - 0.3, Math.sin(angle) * r)
+                l.mat.opacity = 0.5 + Math.random() * 0.4
+                l.lifetime = 0
+            }
+        }
     }
 }

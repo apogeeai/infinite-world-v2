@@ -1,0 +1,165 @@
+Yeah kill the bubble 😭 It reads like a soap orb, not wind. Make the player **invisible-ish**, defined by **motion lines, leaves, shimmer, and grass deformation**.
+
+## Replace bubble with “breeze ribbon”
+
+```js
+// Breeze is NOT a mesh sphere
+scene.remove(bubbleMesh)
+
+const breeze = {
+  position: new THREE.Vector3(),
+  velocity: new THREE.Vector3(),
+  speed: 0,
+  radius: 8,
+  trail: [],
+  particles: []
+}
+```
+
+## Core visual recipe
+
+```js
+function renderBreeze() {
+  updateRibbonTrail()
+  updateWindWisps()
+  updateLeafParticles()
+  bendGrassInWake()
+}
+```
+
+## 1. Wispy ribbon trail
+
+```js
+function updateRibbonTrail() {
+  breeze.trail.unshift(breeze.position.clone())
+
+  if (breeze.trail.length > 28) {
+    breeze.trail.pop()
+  }
+
+  const points = breeze.trail.map((p, i) => {
+    const fade = 1 - i / breeze.trail.length
+
+    return new THREE.Vector3(
+      p.x + Math.sin(time * 5 + i) * 0.18 * fade,
+      p.y + Math.sin(time * 3 + i) * 0.35 * fade,
+      p.z + Math.cos(time * 4 + i) * 0.18 * fade
+    )
+  })
+
+  ribbonGeometry.setFromPoints(points)
+
+  ribbonMaterial.opacity = Math.min(0.35, breeze.speed * 0.08)
+  ribbonMaterial.color.set("#DDFEFF")
+}
+```
+
+Use this material:
+
+```js
+const ribbonMaterial = new THREE.LineBasicMaterial({
+  color: "#DDFEFF",
+  transparent: true,
+  opacity: 0.25,
+  depthWrite: false
+})
+```
+
+## 2. Multiple wind wisps, not one blob
+
+```js
+function updateWindWisps() {
+  for (const wisp of wisps) {
+    wisp.age += delta
+
+    const t = wisp.age / wisp.life
+    const swirl = Math.sin(t * Math.PI * 4 + wisp.seed)
+
+    wisp.position.copy(breeze.position)
+    wisp.position.x += swirl * wisp.orbitRadius
+    wisp.position.y += 0.3 + Math.sin(time * 3 + wisp.seed) * 0.4
+    wisp.position.z += Math.cos(t * 6 + wisp.seed) * wisp.orbitRadius
+
+    wisp.scale.setScalar((1 - t) * 0.8)
+    wisp.material.opacity = (1 - t) * 0.28
+
+    if (wisp.age > wisp.life) resetWisp(wisp)
+  }
+}
+```
+
+Wisp mesh idea:
+
+```js
+const wispMaterial = new THREE.SpriteMaterial({
+  map: softWindTexture,
+  color: "#E9FFFF",
+  transparent: true,
+  opacity: 0.25,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending
+})
+```
+
+## 3. Add leaves/pollen so it reads as wind
+
+```js
+function updateLeafParticles() {
+  for (const leaf of leaves) {
+    leaf.position.add(breeze.velocity.clone().multiplyScalar(-0.03))
+
+    leaf.position.x += Math.sin(time * 8 + leaf.seed) * 0.03
+    leaf.position.y += Math.sin(time * 5 + leaf.seed) * 0.02
+    leaf.rotation.z += delta * leaf.spin
+
+    leaf.material.opacity *= 0.97
+
+    if (leaf.material.opacity < 0.05) {
+      resetLeafNearBreeze(leaf)
+    }
+  }
+}
+```
+
+## 4. Grass wake = most important part
+
+```js
+function bendGrassInWake() {
+  for (const blade of grassBlades) {
+    const dist = blade.position.distanceTo(breeze.position)
+
+    if (dist < breeze.radius) {
+      const force = 1 - dist / breeze.radius
+      const windDir = breeze.velocity.clone().normalize()
+
+      blade.rotation.x = windDir.z * force * 0.9
+      blade.rotation.z = -windDir.x * force * 0.9
+
+      blade.material.color.lerp(new THREE.Color("#9CFF6A"), force * 0.08)
+    } else {
+      blade.rotation.x *= 0.88
+      blade.rotation.z *= 0.88
+    }
+  }
+}
+```
+
+## Visual rule
+
+```txt
+DO NOT show wind as a ball.
+Show wind by what it affects:
+- grass bending
+- small leaves moving
+- faint curved streaks
+- shimmer trail
+- tiny white sparkles
+```
+
+## TL;DR 🌬️
+
+* Delete bubble
+* Add 3–5 thin cyan/white curved ribbons
+* Add tiny leaves + pollen
+* Make grass bend hard around player
+* Player should be almost invisible unless moving
