@@ -18,14 +18,19 @@ export default class Player
         this.inputBoostSpeed = 30
         this.speed = 0
 
-        // Vertical hover (above terrain)
+        // Vertical hover
         this.verticalOffset = 0
         this.verticalSpeed = 6
         this.maxAltitude = 6
 
+        // Smoothing — time constants for ease-in/ease-out (in seconds)
+        this.horizSmoothing = 0.28
+        this.vertSmoothing = 0.22
+        this._verticalRate = 0
+
         // Exposed for grass / missions / HUD
         this.breezeRadius = 8
-        this.velocity = vec3.create()
+        this.velocity = vec3.create() // smoothed velocity (units/sec)
 
         this.position = {}
         this.position.current = vec3.fromValues(10, 0, 1)
@@ -37,8 +42,12 @@ export default class Player
 
     update()
     {
-        // Pause: don't take input but still update camera/elevation so the world reads sane
         const paused = this.state.paused === true
+        const dt = Math.max(this.time.delta, 0.0001)
+
+        // ---------- Horizontal target velocity ----------
+        let targetVx = 0
+        let targetVz = 0
 
         if(!paused && this.camera.mode !== Camera.MODE_FLY && (this.controls.keys.down.forward || this.controls.keys.down.backward || this.controls.keys.down.strafeLeft || this.controls.keys.down.strafeRight))
         {
@@ -46,66 +55,69 @@ export default class Player
 
             if(this.controls.keys.down.forward)
             {
-                if(this.controls.keys.down.strafeLeft)
-                    this.rotation += Math.PI * 0.25
-                else if(this.controls.keys.down.strafeRight)
-                    this.rotation -= Math.PI * 0.25
+                if(this.controls.keys.down.strafeLeft)       this.rotation += Math.PI * 0.25
+                else if(this.controls.keys.down.strafeRight) this.rotation -= Math.PI * 0.25
             }
             else if(this.controls.keys.down.backward)
             {
-                if(this.controls.keys.down.strafeLeft)
-                    this.rotation += Math.PI * 0.75
-                else if(this.controls.keys.down.strafeRight)
-                    this.rotation -= Math.PI * 0.75
-                else
-                    this.rotation -= Math.PI
+                if(this.controls.keys.down.strafeLeft)       this.rotation += Math.PI * 0.75
+                else if(this.controls.keys.down.strafeRight) this.rotation -= Math.PI * 0.75
+                else                                         this.rotation -= Math.PI
             }
-            else if(this.controls.keys.down.strafeLeft)
-            {
-                this.rotation += Math.PI * 0.5
-            }
-            else if(this.controls.keys.down.strafeRight)
-            {
-                this.rotation -= Math.PI * 0.5
-            }
+            else if(this.controls.keys.down.strafeLeft)      this.rotation += Math.PI * 0.5
+            else if(this.controls.keys.down.strafeRight)     this.rotation -= Math.PI * 0.5
 
-            const speed = this.controls.keys.down.boost ? this.inputBoostSpeed : this.inputSpeed
-
-            const x = Math.sin(this.rotation) * this.time.delta * speed
-            const z = Math.cos(this.rotation) * this.time.delta * speed
-
-            this.position.current[0] -= x
-            this.position.current[2] -= z
+            const moveSpeed = this.controls.keys.down.boost ? this.inputBoostSpeed : this.inputSpeed
+            targetVx = -Math.sin(this.rotation) * moveSpeed
+            targetVz = -Math.cos(this.rotation) * moveSpeed
         }
 
+        // Smooth current velocity toward target (frame-rate independent)
+        const horizAlpha = 1 - Math.exp(-dt / this.horizSmoothing)
+        this.velocity[0] += (targetVx - this.velocity[0]) * horizAlpha
+        this.velocity[2] += (targetVz - this.velocity[2]) * horizAlpha
+
+        // Apply horizontal motion
+        this.position.current[0] += this.velocity[0] * dt
+        this.position.current[2] += this.velocity[2] * dt
+
+        // ---------- Vertical target velocity ----------
+        let verticalInput = 0
+        if(!paused && this.controls.keys.down.jump)   verticalInput += 1
+        if(!paused && this.controls.keys.down.crouch) verticalInput -= 1
+
+        const targetVy = verticalInput * this.verticalSpeed
+        const vertAlpha = 1 - Math.exp(-dt / this.vertSmoothing)
+        this._verticalRate += (targetVy - this._verticalRate) * vertAlpha
+
+        this.verticalOffset += this._verticalRate * dt
+
+        // Gentle drift toward 0 when no input
+        if(verticalInput === 0)
+            this.verticalOffset *= Math.max(0, 1 - dt * 0.4)
+
+        // Clamp altitude
+        if(this.verticalOffset < 0)
+        {
+            this.verticalOffset = 0
+            if(this._verticalRate < 0) this._verticalRate = 0
+        }
+        if(this.verticalOffset > this.maxAltitude)
+        {
+            this.verticalOffset = this.maxAltitude
+            if(this._verticalRate > 0) this._verticalRate = 0
+        }
+
+        // ---------- Position delta + speed ----------
         vec3.sub(this.position.delta, this.position.current, this.position.previous)
         vec3.copy(this.position.previous, this.position.current)
-
-        const dt = Math.max(this.time.delta, 0.0001)
-        this.velocity[0] = this.position.delta[0] / dt
-        this.velocity[1] = this.position.delta[1] / dt
-        this.velocity[2] = this.position.delta[2] / dt
-
+        this.velocity[1] = this._verticalRate
         this.speed = vec3.len(this.position.delta)
 
-        // Update view
+        // Update camera
         this.camera.update()
 
-        // Vertical input (jump/E = up, Q = down)
-        let verticalInput = 0
-        if(!paused && this.controls.keys.down.jump) verticalInput += 1
-        if(!paused && this.controls.keys.down.crouch) verticalInput -= 1
-        this.verticalOffset += verticalInput * this.verticalSpeed * this.time.delta
-
-        // Drift back down gently when no input
-        if(verticalInput === 0)
-            this.verticalOffset *= Math.max(0, 1 - this.time.delta * 0.4)
-
-        // Clamp between ground and max altitude
-        if(this.verticalOffset < 0) this.verticalOffset = 0
-        if(this.verticalOffset > this.maxAltitude) this.verticalOffset = this.maxAltitude
-
-        // Update elevation
+        // Elevation
         const chunks = this.state.chunks
         const elevation = chunks.getElevationForPosition(this.position.current[0], this.position.current[2])
         const ground = elevation ? elevation : 0

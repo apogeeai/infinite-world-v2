@@ -101,15 +101,15 @@ void main()
     vec2 awayDir = normalize(toPlayer + vec2(0.0001));
     float velLen = length(uPlayerVelocity.xz);
     vec2 pushDir = velLen > 0.001 ? normalize(uPlayerVelocity.xz) : awayDir;
-    // Strong bend in direction of travel
-    float bend = breezeFalloff * tipness * scale * (0.9 + velLen * 12.0);
+    // Stronger bend in direction of travel
+    float bend = breezeFalloff * tipness * scale * (1.4 + velLen * 22.0);
     modelPosition.x += pushDir.x * bend;
     modelPosition.z += pushDir.y * bend;
-    // Subtle radial outward push (presence)
-    modelPosition.x += awayDir.x * breezeFalloff * tipness * scale * 0.2;
-    modelPosition.z += awayDir.y * breezeFalloff * tipness * scale * 0.2;
-    // Slight downward press at the eye, tips lift
-    modelPosition.y += breezeFalloff * tipness * scale * 0.1;
+    // Stronger radial outward push (presence)
+    modelPosition.x += awayDir.x * breezeFalloff * tipness * scale * 0.45;
+    modelPosition.z += awayDir.y * breezeFalloff * tipness * scale * 0.45;
+    // Tips lift more, base presses gently
+    modelPosition.y += breezeFalloff * tipness * scale * 0.18;
 
     // Final position
     vec4 viewPosition = viewMatrix * modelPosition;
@@ -129,8 +129,12 @@ void main()
     vec3 tipColor = mix(uGrassDefaultColor, uGrassLightColor, 0.6);
     vec3 color = mix(lowColor, tipColor, tipness);
 
-    // Brighten grass near the breeze (lime pop)
-    color = mix(color, uGrassLightColor, breezeFalloff * 0.45);
+    // Brighten grass near the breeze (lime pop) — extra glow on tips
+    vec3 popColor = vec3(0.74, 1.00, 0.42);
+    color = mix(color, popColor, breezeFalloff * (0.55 + tipness * 0.35));
+    // Soft halo ring just inside the breeze radius
+    float halo = smoothstep(0.55, 1.0, breezeFalloff);
+    color += vec3(0.20, 0.35, 0.10) * halo * tipness;
 
     // Sun shade
     float sunShade = getSunShade(normal);
