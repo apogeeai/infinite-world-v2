@@ -191,7 +191,7 @@ export default class Player
                 const bx = -this._smoothedVel.x * speedInv * 0.8
                 const bz = -this._smoothedVel.z * speedInv * 0.8
                 echo.sprite.position.set(px + bx, breezeY + 0.35, pz + bz)
-                echo.mat.opacity = 0.25
+                echo.mat.opacity = 0.18
                 echo.sprite.scale.setScalar(2.1)
                 echo.sprite.visible = true
                 echo.life = 0
@@ -213,7 +213,7 @@ export default class Player
                 e.sprite.visible = false
                 continue
             }
-            e.mat.opacity = (1 - t) * 0.28
+            e.mat.opacity = (1 - t) * 0.18
             e.sprite.scale.setScalar(2.2 + t * 1.4)
             e.sprite.position.y += delta * 0.15
         }
@@ -237,8 +237,8 @@ export default class Player
                 pz + Math.cos(t * 6 + w.seed) * w.orbitRadius
             )
             const fade = (1 - t)
-            w.sprite.scale.setScalar(fade * 1.0 + 0.2)
-            w.mat.opacity = fade * (0.15 + Math.min(speed, 4.0) * 0.04)
+            w.sprite.scale.setScalar(fade * 0.8 + 0.15)
+            w.mat.opacity = fade * (0.07 + Math.min(speed, 4.0) * 0.02)
         }
 
         // ----- Leaves / pollen -----
