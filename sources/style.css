@@ -146,6 +146,10 @@
     opacity: 0.85;
 }
 
+.hud.is-zen .hud-top-left,
+.hud.is-zen .hud-bottom-center,
+.hud.is-zen .hud-bottom-left,
+.hud.is-zen .hud-hint,
 .hud.is-zen .hud-mission { display: none; }
 
 .hud-bottom-center

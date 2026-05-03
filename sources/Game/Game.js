@@ -36,7 +36,9 @@ export default class Game
     update()
     {
         this.state.update()
-        this.view.update()
+        // Freeze world animations while paused; UI keeps updating so Resume works
+        if(!this.state.paused)
+            this.view.update()
         this.ui.update()
 
         window.requestAnimationFrame(() =>
