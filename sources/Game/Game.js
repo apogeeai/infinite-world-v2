@@ -36,9 +36,13 @@ export default class Game
     update()
     {
         this.state.update()
-        // Freeze world animations while paused; UI keeps updating so Resume works
+        // Freeze world animations while paused; UI keeps updating so Resume works.
+        // In photo mode the simulation is frozen but the renderer + camera keep
+        // ticking so the player can frame their still moment and Save Photo works.
         if(!this.state.paused)
             this.view.update()
+        else if(this.state.photoMode)
+            this.view.updateRenderOnly()
         this.ui.update()
 
         window.requestAnimationFrame(() =>

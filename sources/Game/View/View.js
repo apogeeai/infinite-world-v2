@@ -65,6 +65,15 @@ export default class View
         this.renderer.update()
     }
 
+    // Photo-mode tick: simulation is frozen but the camera/renderer keep
+    // running so the player can reframe and the canvas can be captured.
+    updateRenderOnly()
+    {
+        this.sky.update()
+        this.camera.update()
+        this.renderer.update()
+    }
+
     destroy()
     {
     }
